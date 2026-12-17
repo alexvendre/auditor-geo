@@ -1,0 +1,22 @@
+{
+  "name": "auditor-geo",
+  "version": "1.0.0",
+  "description": "Dos auditores en Node, sin dependencias: uno de GEO y AEO (si una IA puede citarte) y otro de salud técnica y coherencia de un sitio entero desde su sitemap.",
+  "license": "MIT",
+  "author": "Alex Vendrell Torres (https://alexvendrell.com)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alexvendre/auditor-geo.git"
+  },
+  "type": "commonjs",
+  "bin": {
+    "auditor-geo": "auditor-geo.js",
+    "auditor-web": "auditor-web.js"
+  },
+  "scripts": {
+    "test": "node --test test/smoke.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

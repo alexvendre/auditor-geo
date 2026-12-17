@@ -10,7 +10,7 @@
  *   node auditor-geo.js https://tudominio.com
  *   node auditor-geo.js https://tudominio.com --json
  *
- * Escrito por Alex Vendrell Torres · alexvendrell.wordpress.com
+ * Escrito por Alex Vendrell Torres · alexvendrell.com
  *
  * POR QUÉ EXISTE
  * Las auditorías automáticas comerciales dan falsos positivos en la comprobación

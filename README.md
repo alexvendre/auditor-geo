@@ -135,11 +135,20 @@ con ruido se deja de leer. Está contado en su [documentación](README-auditor-w
 
 ## Autor
 
-**Alex Vendrell Torres** — Marketing y comunicación · SEO, GEO y AEO · Sabadell (Barcelona)
+**Alex Vendrell Torres** — IA aplicada al marketing y a las operaciones · Sabadell (Barcelona)
 
 - Web: [alexvendrell.com](https://alexvendrell.com)
 - LinkedIn: [alex-vendrell-torres](https://www.linkedin.com/in/alex-vendrell-torres/)
 
+## Probarlo
+
+Hay un test de humo que levanta una web de prueba en tu propio ordenador y comprueba que los dos
+auditores arrancan y devuelven un informe. No sale a internet ni instala nada.
+
+```bash
+npm test
+```
+
 ## Licencia
 
-MIT
+MIT. Ver [LICENSE](LICENSE).

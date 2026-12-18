@@ -91,6 +91,50 @@ guardar histórico y comparar entre meses.
 
 ---
 
+### Ejemplo real
+
+Salida del 18 de diciembre de 2026 sobre [la ficha de este proyecto](https://alexvendrell.com/proyectos/auditor-geo/),
+con sus avisos incluidos:
+
+```
+Auditoría GEO y AEO  https://alexvendrell.com/proyectos/auditor-geo/
+
+Acceso
+    OK    robots.txt permite a los rastreadores de IA
+         Ninguna regla Disallow global para agentes de IA.
+    OK    FALSO POSITIVO descartado: no hay bloqueo de IA
+         Los bots de IA reciben 403, pero Googlebot también (403). Es verificación de IP antisuplantación del alojamiento, no un bloqueo. La fuente que manda es robots.txt.
+Datos estructurados
+    OK    1 bloque(s) JSON-LD, 1 válido(s)
+         Tipos: WebPage, BreadcrumbList, WebSite, Person, SoftwareSourceCode, FAQPage
+Citabilidad
+    OK    1 etiqueta(s) <h1>
+         Correcto: un solo H1.
+    OK    Title de 53 caracteres
+         auditor-geo: herramienta para ver si la IA lee tu web
+    OK    Meta description de 127 caracteres
+         En rango.
+   AVISO  El primer párrafo no responde directamente
+         Pon la respuesta en el primer párrafo: un modelo no lee 800 palabras para encontrarla.
+    OK    ~588 palabras
+         Suficiente para tener algo que citar.
+Entidad
+    OK    Autoría identificable
+         Hay rel="author" o author en los datos.
+    OK    Open Graph: 4/4
+         Suficiente para que se comparta bien.
+   AVISO  Contacto: sin teléfono, email
+         Un negocio sin teléfono visible pierde credibilidad ante buscadores y personas.
+    OK    Idioma declarado: es
+Auxiliares
+    OK    sitemap.xml: presente
+    OK    llms.txt: presente
+
+Resumen: 12 correctos · 2 avisos · 0 fallos
+```
+
+---
+
 ## Lo que NO hace
 
 - **No consulta a los modelos.** No te dice si ChatGPT te cita hoy: eso requiere preguntárselo, y el
@@ -107,7 +151,7 @@ Escrito mientras reposicionaba mi propia web. Las tres comprobaciones menos habi
 positivo de bots, el JSON-LD fugado y el primer párrafo medido desde el `<h1>`— salieron de problemas
 reales que me encontré, no de una lista de buenas prácticas.
 
-Lo cuento entero en la [guía de GEO y AEO](https://alexvendrell.com/guia-geo-aeo/).
+Lo cuento entero en la [guía de GEO y AEO](https://alexvendrell.com/geo-aeo-explicado/).
 
 ---
 
@@ -148,6 +192,10 @@ auditores arrancan y devuelven un informe. No sale a internet ni instala nada.
 ```bash
 npm test
 ```
+
+## Cambios
+
+Ver [CHANGELOG.md](CHANGELOG.md).
 
 ## Licencia
 

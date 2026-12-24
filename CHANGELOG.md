@@ -3,7 +3,7 @@
 ## 2.0.0 · sin publicar
 
 El auditor pasa de dos programas sueltos a una auditoría completa. Los dos originales siguen en el
-repositorio y funcionan igual que en la 1.0.0.
+repositorio y se usan igual que en la 1.0.0.
 
 **Auditoría web** (`bin/auditor.js`)
 - Motor modular con comprobaciones de SEO, GEO y AEO sobre una página o el sitio entero.
@@ -23,6 +23,11 @@ repositorio y funcionan igual que en la 1.0.0.
 - Comparación con una auditoría anterior (`--comparar`).
 - Generadores de llms.txt, robots.txt y JSON-LD (`auditor-geo generar`).
 - Servidor MCP (`bin/mcp.js`) para usarlo desde Claude u otros asistentes.
+
+**Se corrige en los dos originales**
+- `auditor-geo.js` decía «robots.txt permite a los rastreadores de IA» con la web cerrada a todos
+  (`User-agent: *` y `Disallow: /`), y de varios bots en un mismo grupo solo veía el último.
+- `auditor-web.js` marcaba «BLOQUEO GLOBAL» cuando solo se cerraba la web a un bot concreto.
 
 **Cambia respecto a la 1.0.0**
 - El comando `auditor-geo` que se instala con el paquete es ahora el auditor completo. Los programas

@@ -269,7 +269,9 @@ const norm = u => {
 
   // ── robots.txt ──────────────────────────────────────────────
   const rb = await get(BASE + '/robots.txt');
-  if (/^Disallow:\s*\/\s*$/m.test(rb.b)) fallos.push({ url: '/robots.txt', msg: 'BLOQUEO GLOBAL de rastreo' });
+  // Solo es global si cierra el grupo de «*»: bloquear a un bot concreto es una decisión legítima
+  const grupos = rb.b.replace(/\r/g, '').split(/(?<!User-agent:.*)\n(?=User-agent:)/i);
+  if (grupos.some(g => /^User-agent:\s*\*/im.test(g) && /^Disallow:\s*\/\s*$/im.test(g))) fallos.push({ url: '/robots.txt', msg: 'BLOQUEO GLOBAL de rastreo' });
 
   // ── Salida ──────────────────────────────────────────────────
   if (JSON_OUT) {

@@ -51,14 +51,15 @@ async function comprobarAcceso(base, html) {
   // robots.txt: es la fuente autoritativa, no el código de respuesta
   const robots = await pedir(new URL('/robots.txt', base).href, UA_NAVEGADOR);
   if (robots.status === 200) {
-    const bloqueados = [];
-    const bloques = robots.cuerpo.split(/\n(?=User-agent:)/i);
-    for (const b of bloques) {
-      const agente = entre(b, /User-agent:\s*([^\n\r]+)/i);
-      if (!agente) continue;
-      const esIA = /gptbot|oai-searchbot|chatgpt-user|claudebot|claude-web|perplexitybot|ccbot|google-extended|bytespider|meta-externalagent|anthropic/i.test(agente);
-      if (esIA && /Disallow:\s*\/\s*$/im.test(b)) bloqueados.push(agente.trim());
-    }
+    // Se lee por grupos (RFC 9309): varias líneas User-agent seguidas comparten reglas, y un bot sin
+    // grupo propio sigue las de «*». Si no, una web cerrada a todos parecería abierta a la IA.
+    const grupos = robots.cuerpo.replace(/\r/g, '').split(/(?<!User-agent:.*)\n(?=User-agent:)/i).map(b => ({
+      agentes: [...b.matchAll(/^User-agent:\s*([^\n#]+)/gim)].map(m => m[1].trim().toLowerCase()),
+      cerrado: /^Disallow:\s*\/\s*$/im.test(b) && !/^Allow:\s*\/\s*$/im.test(b)
+    }));
+    const deIA = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-User', 'Claude-SearchBot', 'PerplexityBot', 'CCBot', 'Google-Extended', 'Bytespider', 'meta-externalagent'];
+    const con = (nombre) => grupos.filter(g => g.agentes.includes(nombre));
+    const bloqueados = deIA.filter(b => (con(b.toLowerCase()).length ? con(b.toLowerCase()) : con('*')).some(g => g.cerrado));
     if (bloqueados.length) {
       anota('Acceso', 'mal', 'robots.txt bloquea rastreadores de IA', bloqueados.join(', ') + '. Si los bloqueas, renuncias a que te citen.');
     } else {

@@ -5,11 +5,38 @@
  * en memoria para no pedir dos veces lo mismo durante una auditoría.
  */
 
+const zlib = require('node:zlib');
+
 const UA_NAVEGADOR = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36';
 const UA_AUDITOR = UA_NAVEGADOR + ' AuditorGEO/2.0 (+https://github.com/alexvendre/auditor-geo)';
 
 const cache = new Map();
 const estadisticas = { limitadas: 0, fallidas: 0 };
+/** Espera base entre reintentos cuando el servidor limita peticiones. */
+const ajustes = { esperaMs: 2000 };
+
+/** Codificación declarada en el propio documento (meta charset, http-equiv o declaración XML). */
+function charsetDelDocumento(buf) {
+  const inicio = buf.subarray(0, 4096).toString('latin1');
+  const m = inicio.match(/<meta[^>]+charset\s*=\s*["']?\s*([\w:.-]+)/i) || inicio.match(/^\s*<\?xml[^>]+encoding\s*=\s*["']([\w:.-]+)/i);
+  return m ? m[1] : null;
+}
+
+/**
+ * Convierte los bytes en texto como lo haría un navegador: marca de orden de bytes,
+ * cabecera, declaración del documento y, si nada lo aclara, UTF-8 salvo que los bytes
+ * no lo sean. Leer todo como UTF-8 rompía los acentos de las webs con codificación antigua.
+ */
+function decodificarCuerpo(buf, contentType) {
+  if (buf[0] === 0xFF && buf[1] === 0xFE) return new TextDecoder('utf-16le').decode(buf);
+  if (buf[0] === 0xFE && buf[1] === 0xFF) return Buffer.from(buf).swap16().toString('utf16le').replace(/^\uFEFF/, '');
+  if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) return new TextDecoder('utf-8').decode(buf);
+  const declarada = ((contentType || '').match(/charset\s*=\s*["']?\s*([\w:.-]+)/i) || [])[1] || charsetDelDocumento(buf);
+  if (declarada) {
+    try { return new TextDecoder(declarada).decode(buf); } catch { /* etiqueta desconocida: se sigue como si no estuviera */ }
+  }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1252').decode(buf); }
+}
 
 /**
  * Pide una URL siguiendo redirecciones a mano.
@@ -40,7 +67,7 @@ async function pedir(url, opciones = {}) {
       if (![429, 503].includes(r.status) || intento === reintentos) break;
       estadisticas.limitadas++;
       const ra = Number(r.headers.get('retry-after'));
-      await new Promise(ok => setTimeout(ok, Math.min(Number.isFinite(ra) && ra > 0 ? ra * 1000 : 2000 * (intento + 1) ** 2, 15000)));
+      await new Promise(ok => setTimeout(ok, Math.min(Number.isFinite(ra) && ra > 0 ? ra * 1000 : ajustes.esperaMs * (intento + 1) ** 2, 15000)));
     }
     if ([429, 503].includes(r.status)) estadisticas.fallidas++;
     return r;
@@ -93,10 +120,13 @@ async function pedir(url, opciones = {}) {
       const ct = r.headers.get('content-type') || '';
       try {
         if (leerCuerpo && metodo !== 'HEAD') {
-          const buf = Buffer.from(await r.arrayBuffer());
+          let buf = Buffer.from(await r.arrayBuffer());
           bytes = buf.byteLength;
-          if (!/^(image|video|audio|font)\//i.test(ct) && !/pdf|zip|octet-stream/i.test(ct)) {
-            body = buf.subarray(0, maxBytes).toString('utf8');
+          // Un sitemap.xml.gz llega como archivo comprimido, no como respuesta comprimida
+          const esGzip = buf[0] === 0x1F && buf[1] === 0x8B;
+          if (esGzip) { try { buf = zlib.gunzipSync(buf, { maxOutputLength: 64 * 1024 * 1024 }); } catch { /* se deja como está */ } }
+          if (esGzip || (!/^(image|video|audio|font)\//i.test(ct) && !/pdf|zip|octet-stream/i.test(ct))) {
+            body = decodificarCuerpo(buf.subarray(0, maxBytes), esGzip ? '' : ct);
           }
         } else {
           try { await r.body?.cancel(); } catch { /* nada */ }
@@ -129,4 +159,4 @@ async function enParalelo(items, n, fn) {
 
 function limpiarCache() { cache.clear(); estadisticas.limitadas = 0; estadisticas.fallidas = 0; }
 
-module.exports = { pedir, enParalelo, limpiarCache, estadisticas, UA_NAVEGADOR, UA_AUDITOR };
+module.exports = { pedir, decodificarCuerpo, enParalelo, limpiarCache, estadisticas, ajustes, UA_NAVEGADOR, UA_AUDITOR };

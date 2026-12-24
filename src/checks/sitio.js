@@ -5,7 +5,7 @@
  * llms.txt, sitemaps, consolidación de http/https y www, soft 404 y PageSpeed.
  */
 
-const { pedir, enParalelo, UA_NAVEGADOR } = require('../http');
+const { pedir, enParalelo, UA_NAVEGADOR, ajustes } = require('../http');
 const R = require('../robots');
 
 const RE_DESAFIO = /cf-chl|challenge-platform|just a moment\.\.\.|attention required|captcha|access denied|ddos protection/i;
@@ -70,17 +70,30 @@ async function accesoBots(url, politica, h) {
   const nav = await pedir(url, { ua: UA_NAVEGADOR });
   const google = await pedir(url, { ua: R.GOOGLEBOT, usarCache: false, reintentos: 0 });
   const bots = R.BOTS_IA.filter(b => b.ua && politica.find(p => p.token === b.token)?.permitido);
-  const pruebas = await enParalelo(bots, 4, async (b) => {
+  const probar = async (b) => {
     const r = await pedir(url, { ua: b.ua, usarCache: false, reintentos: 0 });
     const desafio = r.status === 200 && RE_DESAFIO.test(r.body.slice(0, 5000)) && !RE_DESAFIO.test(nav.body.slice(0, 5000));
     return { bot: b, status: r.status, bloqueado: [401, 403, 406, 429, 451, 503].includes(r.status) || r.status === 0 || desafio, desafio };
-  });
+  };
+  const pruebas = await enParalelo(bots, 4, probar);
+  // Un 429, un 503 o un corte pueden deberse a la ráfaga de pruebas y no al bot. Antes de acusar
+  // se repite despacio y se pide lo mismo como navegador: si tampoco pasa, no se puede concluir nada.
+  for (let i = 0; i < pruebas.length; i++) {
+    if (![0, 429, 503].includes(pruebas[i].status)) continue;
+    await new Promise(ok => setTimeout(ok, ajustes.esperaMs));
+    pruebas[i] = await probar(pruebas[i].bot);
+    if (![0, 429, 503].includes(pruebas[i].status)) continue;
+    const control = await pedir(url, { ua: UA_NAVEGADOR, usarCache: false, reintentos: 0 });
+    if (control.status !== 200) pruebas[i] = { ...pruebas[i], bloqueado: false, inconcluso: true };
+  }
+  const inconclusos = pruebas.filter(p => p.inconcluso);
+  if (inconclusos.length) h('ia-acceso-limitado', 'info', `Sin conclusión para ${inconclusos.map(p => `${p.bot.token} (${p.status})`).join(', ')}: el servidor también frenó a un navegador normal en ese momento.`);
   const resumen = pruebas.map(p => `${p.bot.token}:${p.status}${p.desafio ? '(desafío)' : ''}`).join('  ');
   const bloqueados = pruebas.filter(p => p.bloqueado);
   const googlePasa = google.status === 200 && !(RE_DESAFIO.test(google.body.slice(0, 5000)) && !RE_DESAFIO.test(nav.body.slice(0, 5000)));
   const cloudflare = /cloudflare/i.test(nav.headers.get('server') || '') || !!nav.headers.get('cf-ray');
 
-  if (!bloqueados.length) { h('ia-acceso-ok', 'ok', resumen); return { pruebas, google: google.status, cloudflare }; }
+  if (!bloqueados.length) { if (inconclusos.length < pruebas.length) h('ia-acceso-ok', 'ok', resumen); return { pruebas, google: google.status, cloudflare }; }
 
   if (!googlePasa) {
     h('ia-acceso-falso-positivo', 'ok', `Bots de IA: ${resumen} · Googlebot simulado: ${google.status} · Navegador: ${nav.status}. ` +
@@ -123,15 +136,29 @@ async function versionesParaAgentes(origen, h) {
 
 /** Localiza y lee los sitemaps (índices incluidos). Devuelve [{loc, lastmod}] */
 async function sitemaps(origen, declarados, h) {
+  const relativos = declarados.filter(d => !/^https?:\/\//i.test(d));
+  if (relativos.length) h('robots-sitemap-relativo', 'bajo', relativos.join(', '));
+  declarados = declarados.map(d => { try { return new URL(d, origen).href; } catch { return null; } }).filter(Boolean);
   const candidatos = [...new Set([...declarados, origen + '/sitemap.xml', origen + '/sitemap_index.xml', origen + '/wp-sitemap.xml'])];
   const visitados = new Set();
   const urls = new Map();
   const leidos = [];
   const cola = [];
+  const invalidas = [];
+  const esLista = (t) => { const l = t.trim().split(/\s+/); return l.length > 0 && l.every(x => /^https?:\/\//i.test(x)); };
+  const anotar = (loc, lastmod) => {
+    const u = loc.replace(/&amp;/g, '&');
+    let valida = /^https?:\/\//i.test(u);
+    try { new URL(u); } catch { valida = false; }
+    if (valida) urls.set(u, { loc: u, lastmod: lastmod || null });
+    else invalidas.push(u);
+  };
+  // El valor puede venir dentro de CDATA y con espacios o saltos de línea
+  const campo = (xml, nombre) => (xml.match(new RegExp(`<${nombre}>\\s*(?:<!\\[CDATA\\[)?\\s*([^<\\s]+?)\\s*(?:\\]\\]>)?\\s*</${nombre}>`, 'i')) || [])[1];
 
   for (const c of candidatos) {
     const r = await pedir(c, { ua: UA_NAVEGADOR });
-    if (r.status === 200 && /<(urlset|sitemapindex)\b/i.test(r.body)) { cola.push(r); break; }
+    if (r.status === 200 && (/<(urlset|sitemapindex)\b/i.test(r.body) || esLista(r.body))) { cola.push(r); break; }
     if (declarados.includes(c) && r.status !== 200) h('sitemap-url-error', 'medio', `El sitemap declarado en robots.txt ${c} responde ${r.status}`);
   }
   while (cola.length && visitados.size < 60) {
@@ -140,19 +167,20 @@ async function sitemaps(origen, declarados, h) {
     visitados.add(r.finalUrl);
     leidos.push(r.finalUrl);
     if (/<sitemapindex\b/i.test(r.body)) {
-      const hijos = [...r.body.matchAll(/<sitemap>[\s\S]*?<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map(m => m[1].replace(/&amp;/g, '&'));
+      const hijos = [...r.body.matchAll(/<sitemap>([\s\S]*?)<\/sitemap>/gi)].map(m => campo(m[1], 'loc')).filter(u => u && /^https?:\/\//i.test(u)).map(u => u.replace(/&amp;/g, '&'));
       const resp = await enParalelo(hijos.filter(u => !visitados.has(u)).slice(0, 60), 4, u => pedir(u, { ua: UA_NAVEGADOR }));
       resp.filter(x => x.status === 200 && /<urlset\b/i.test(x.body)).forEach(x => cola.push(x));
+    } else if (!/<urlset\b/i.test(r.body)) {
+      r.body.trim().split(/\s+/).forEach(u => anotar(u));
     } else {
       for (const m of r.body.matchAll(/<url>([\s\S]*?)<\/url>/gi)) {
-        const loc = (m[1].match(/<loc>\s*([^<\s]+)\s*<\/loc>/i) || [])[1];
-        if (!loc) continue;
-        const lastmod = (m[1].match(/<lastmod>\s*([^<\s]+)\s*<\/lastmod>/i) || [])[1] || null;
-        urls.set(loc.replace(/&amp;/g, '&'), { loc: loc.replace(/&amp;/g, '&'), lastmod });
+        const loc = campo(m[1], 'loc');
+        if (loc) anotar(loc, campo(m[1], 'lastmod'));
       }
     }
   }
   const lista = [...urls.values()];
+  if (invalidas.length) h('sitemap-url-invalida', 'medio', `${invalidas.length}: ${invalidas.slice(0, 3).join(', ')}`);
   if (!leidos.length) h('sitemap-falta', 'medio', `Probados: ${candidatos.map(c => c.replace(origen, '')).join(', ')}`);
   else {
     const sinLastmod = lista.filter(u => !u.lastmod).length;

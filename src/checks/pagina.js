@@ -7,12 +7,11 @@
 
 const J = require('../jsonld');
 const { texto, contarPalabras, bloques } = require('../html');
+const { esPregunta, esRutaLegal, tieneContacto, textoRoto } = require('../util/texto');
 
 const SEPARADORES_TITLE = /\s[|–—·•:»\-]\s(?!.*\s[|–—·•:»\-]\s)/;
-const RE_PREGUNTA = /\?\s*$|^¿|^(qu[eé]|c[oó]mo|cu[aá]nto|cu[aá]ndo|cu[aá]l|d[oó]nde|por qu[eé]|para qu[eé]|qui[eé]n|quin|com|per qu[eè]|quant|on|what|how|why|when|which|who|where|is|are|can|do|does|should)\b/i;
 const RE_RESPUESTA = /\b(es|son|eres|soy|somos|era|consist\w+|signific\w+|se trata|sirve\w*|permit\w+|ayud\w+|cuesta\w*|vale|dura|tarda\w*|depende|s[ií]\b|no\b|és|són|serveix|is|are|means|costs?|takes|helps?)\b/i;
 const RE_GENERICO = /^(haz clic aqu[ií]|clic aqu[ií]|click aqu[ií]|pincha aqu[ií]|aqu[ií]|leer m[aá]s|lee m[aá]s|ver m[aá]s|saber m[aá]s|m[aá]s informaci[oó]n|m[aá]s info|continuar leyendo|seguir leyendo|enlace|link|click here|here|read more|learn more|more|m[eé]s informaci[oó]|llegir m[eé]s|veure m[eé]s|clica aqu[ií])\.?$/i;
-const RE_LEGAL = /privacidad|privacitat|privacy|cookies|aviso-legal|avis-legal|legal|terminos|condiciones|terms|gracias|thank|gr[aà]cies|confirmacion|404/i;
 
 const normalizarTel = (t) => (t || '').replace(/[^\d+]/g, '').replace(/^(\+?34|0034)/, '');
 const normalizarTexto = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -25,8 +24,8 @@ function tipoPagina(ctx) {
   const esArchivo = /\/(page|pagina)\/\d+\/?$|\/(category|categoria|tag|etiqueta|author|autor)\//i.test(ruta) || nodosLD.some(n => J.esTipo(n, ['CollectionPage', 'ProfilePage']));
   const esPortada = new URL(url).pathname.replace(/\/+$/, '') === '';
   const h1 = doc.h1[0] ? doc.h1[0].texto : '';
-  const esInformativa = esArticulo || RE_PREGUNTA.test(h1) || /\b(gu[ií]a|qu[eé] es|c[oó]mo|tutorial|preguntas frecuentes|faq)\b/i.test(h1 + ' ' + (doc.title || ''));
-  const esLegal = RE_LEGAL.test(ruta);
+  const esInformativa = esArticulo || esPregunta(h1, doc.lang) || /\b(gu[ií]a|qu[eé] es|c[oó]mo|tutorial|preguntas frecuentes|faq)\b/i.test(h1 + ' ' + (doc.title || ''));
+  const esLegal = esRutaLegal(ruta);
   return { esArticulo, esPortada, esInformativa: esInformativa && !esArchivo, esLegal, esArchivo };
 }
 
@@ -121,6 +120,8 @@ function onpage(ctx) {
   if (!doc.meta('viewport')) h('viewport-falta', 'alto');
   if (!doc.lang) h('lang-falta', 'medio');
   if (!doc.charset && !/charset=/i.test(ctx.res.headers.get('content-type') || '')) h('charset-falta', 'bajo');
+  const rotos = textoRoto([doc.title, doc.meta('description'), doc.textoCompleto].join(' '));
+  if (rotos.length >= 2) h('texto-mojibake', rotos.length >= 5 ? 'alto' : 'medio', `${rotos.length} caracteres rotos, p. ej. «${muestraAlrededor(doc.textoCompleto, rotos[0]) || rotos[0]}»`);
   if (!doc.doctype) h('doctype-falta', 'bajo');
   if (ctx.tipo.esPortada && !doc.links.some(l => /(^|\s)(icon|shortcut icon|apple-touch-icon)(\s|$)/i.test(l.rel || ''))) h('favicon-falta', 'bajo');
 
@@ -149,6 +150,8 @@ function onpage(ctx) {
   if (restos.length) h('restos-editor', 'alto', `${restos.length} restos, p. ej. «${restos[0]}»`);
 }
 
+/** Fragmento de texto alrededor de lo encontrado, para que se pueda localizar en la página. */
+const muestraAlrededor = (t, x) => { const i = (t || '').indexOf(x); return i < 0 ? '' : t.slice(Math.max(0, i - 20), i + 25).trim(); };
 const nombreArchivo = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop()); } catch { return u; } };
 
 /* ───────────────────────────── Datos estructurados ───────────────────────────── */
@@ -254,7 +257,7 @@ function contenido(ctx) {
   let m;
   while ((m = reH.exec(htmlP)) !== null) {
     const t = texto(m[2]);
-    if (!RE_PREGUNTA.test(t)) continue;
+    if (!esPregunta(t, doc.lang)) continue;
     const resto = htmlP.slice(m.index + m[0].length);
     const corte = resto.search(/<h[1-6]\b/i);
     const seccion = corte >= 0 ? resto.slice(0, corte) : resto;
@@ -305,8 +308,11 @@ function contenido(ctx) {
 function entidad(ctx) {
   const { h, doc, nodosLD, tipo } = ctx;
   const tels = doc.anclas.filter(a => /^tel:/i.test(a.href)).map(a => normalizarTel(a.href.slice(4)));
-  const mails = doc.anclas.filter(a => /^mailto:/i.test(a.href));
-  ctx.contacto = { tel: tels.length > 0, mail: mails.length > 0 };
+  // Cloudflare sustituye los correos por un enlace propio para que no los recojan los robots de spam
+  const mails = doc.anclas.filter(a => /^mailto:|\/cdn-cgi\/l\/email-protection/i.test(a.href));
+  const mensajeria = doc.anclas.some(a => /^https?:\/\/(wa\.me|api\.whatsapp\.com|t\.me)\//i.test(a.href));
+  const escrito = tieneContacto(doc.textoCompleto);
+  ctx.contacto = { tel: tels.length > 0, mail: mails.length > 0, otro: mensajeria || escrito };
 
   if (tipo.esPortada) {
     const entidades = nodosLD.filter(n => J.esTipo(n, J.TIPOS_ENTIDAD) && Object.keys(n).some(k => !k.startsWith('@')));
@@ -317,7 +323,7 @@ function entidad(ctx) {
       if (!conSameAs) h('entidad-sin-sameas', 'bajo', 'Entidades: ' + [...new Set(entidades.flatMap(J.tiposDe))].join(', '));
       else h('entidad-ok', 'ok', [...new Set(entidades.flatMap(J.tiposDe))].join(', '));
     }
-    if (!tels.length && !mails.length && !/\b(\+34|0034)?[\s.]?[6789]\d{2}[\s.]?\d{2,3}[\s.]?\d{2,3}[\s.]?\d{0,3}\b/.test(doc.textoCompleto)) h('contacto-falta', 'medio');
+    if (!tels.length && !mails.length && !ctx.contacto.otro) h('contacto-falta', 'medio');
   }
 
   // NAP: el teléfono del marcado debería aparecer también en la página
@@ -357,7 +363,7 @@ function rendimiento(ctx) {
   const sinLazy = imgs.slice(umbral + 1).filter(i => !/lazy/i.test(i.loading || '') && !/lazy/i.test(i.class || '') && !i['data-src']);
   if (sinLazy.length >= 3) h('img-sin-lazy', 'bajo', `${sinLazy.length} imágenes a partir de la ${umbral + 2}ª: ${sinLazy.slice(0, 3).map(i => nombreArchivo(i.srcAbs)).join(', ')}`);
 
-  const antiguas = imgs.filter(i => /\.(jpe?g|png|gif|bmp)(\?|$)/i.test(i.srcAbs) && !/\.(webp|avif)/i.test(i.srcset || ''));
+  const antiguas = imgs.filter(i => !i.formatoModerno && /\.(jpe?g|png|gif|bmp)(\?|$)/i.test(i.srcAbs) && !/\.(webp|avif)/i.test(i.srcset || ''));
   if (antiguas.length >= 3 && antiguas.length / imgs.length > 0.5) h('img-formato-antiguo', 'bajo', `${antiguas.length} de ${imgs.length} en JPEG/PNG/GIF sin alternativa WebP/AVIF en srcset.`);
 }
 

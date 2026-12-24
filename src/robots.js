@@ -58,10 +58,12 @@ function parsear(txt) {
       ultimaFueAgente = true;
       return;
     }
-    ultimaFueAgente = false;
+    // Solo una regla cierra la lista de agentes: Sitemap, Crawl-delay y el resto de campos
+    // no parten el grupo (RFC 9309, 2.2.4). «User-agent: a / Sitemap / User-agent: b» es uno.
     if (campo === 'sitemap') { sitemaps.push(valor); return; }
     if (campo === 'content-signal') { senales.push(valor); return; }
     if (campo === 'allow' || campo === 'disallow') {
+      ultimaFueAgente = false;
       if (!actual) { errores.push({ linea: i + 1, texto: linea.trim() + ' (regla sin User-agent)' }); return; }
       actual.reglas.push({ tipo: campo, ruta: valor });
       return;
@@ -72,6 +74,9 @@ function parsear(txt) {
   });
   return { grupos, sitemaps, senales, errores };
 }
+
+/** Misma forma para «/búsqueda» y «/b%C3%BAsqueda»: el RFC compara las rutas ya codificadas. */
+const normalizarRuta = (r) => r.replace(/[^\x00-\x7F]+/g, encodeURIComponent).replace(/%[0-9a-f]{2}/gi, x => x.toUpperCase());
 
 function patronARegex(ruta) {
   let r = '';
@@ -94,13 +99,15 @@ function reglasPara(robots, token) {
 /** ¿Puede el agente rastrear esta ruta? Devuelve { permitido, regla, especifico }. */
 function permitido(robots, token, ruta = '/') {
   const { reglas, especifico } = reglasPara(robots, token);
+  const destino = normalizarRuta(ruta);
   let mejor = null;
   for (const r of reglas) {
     if (r.ruta === '') continue; // "Disallow:" vacío = permitir todo
     let rx;
-    try { rx = patronARegex(r.ruta); } catch { continue; }
-    if (!rx.test(ruta)) continue;
-    const largo = r.ruta.replace(/[*$]/g, '').length;
+    const patron = normalizarRuta(r.ruta);
+    try { rx = patronARegex(patron); } catch { continue; }
+    if (!rx.test(destino)) continue;
+    const largo = patron.length; // los comodines cuentan: «/*.htm» es más específica que «/page»
     if (!mejor || largo > mejor.largo || (largo === mejor.largo && r.tipo === 'allow')) mejor = { ...r, largo };
   }
   return { permitido: !mejor || mejor.tipo === 'allow', regla: mejor, especifico };

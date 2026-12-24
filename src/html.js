@@ -64,12 +64,23 @@ function texto(html) {
 
 const contarPalabras = (t) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu) || []).length;
 
-/** Quita bloques de navegación, cabecera, pie y barras laterales. */
-function quitarPlantilla(html) {
-  let h = html;
-  for (const t of ['nav', 'header', 'footer', 'aside', 'form']) {
+/** Lo que no se ve ni cuenta como contenido: el HTML que hay dentro no forma parte de la página. */
+const quitarInertes = (html) => html.replace(/<(script|style|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+
+/** ASP.NET y otros envuelven la página entera en un <form>: eso es contenido, no un formulario. */
+const envuelveContenido = (dentro) => /<(main|article|h1)\b/i.test(dentro) ||
+  bloques(dentro, 'p').reduce((n, p) => n + contarPalabras(texto(p.inner)), 0) > 200;
+
+/**
+ * Quita navegación, cabecera, pie, barras laterales y formularios. La <header> de un
+ * artículo (titular, entradilla, firma) se conserva: es contenido, no plantilla.
+ */
+function quitarPlantilla(html, { conservarCabecera = false } = {}) {
+  let h = html.replace(/<article\b[\s\S]*?<\/article\s*>/gi, a => a.replace(/<(\/?)header\b/gi, '<$1div'));
+  for (const t of ['nav', 'footer', 'aside', ...(conservarCabecera ? [] : ['header'])]) {
     h = h.replace(new RegExp(`<${t}\\b[\\s\\S]*?<\\/${t}\\s*>`, 'gi'), ' ');
   }
+  h = h.replace(/<form\b[^>]*>([\s\S]*?)<\/form\s*>/gi, (m, dentro) => envuelveContenido(dentro) ? dentro : ' ');
   // Patrones habituales de plantillas que no usan etiquetas semánticas
   h = h.replace(/<(div|section)\b[^>]*(?:id|class)=["'][^"']*\b(cookie|cmplz|gdpr|consent|site-header|site-footer|main-navigation|menu-principal)\b[^"']*["'][^>]*>[\s\S]*?<\/\1>/gi, ' ');
   return h;
@@ -77,14 +88,14 @@ function quitarPlantilla(html) {
 
 /** Contenido principal: <main>, si no <article>, si no el body sin plantilla. */
 function contenidoPrincipal(html) {
-  const sinCom = html.replace(/<!--[\s\S]*?-->/g, ' ');
+  const sinCom = quitarInertes(html.replace(/<!--[\s\S]*?-->/g, ' '));
   const main = bloques(sinCom, 'main');
   if (main.length) {
     const mayor = main.sort((a, b) => b.inner.length - a.inner.length)[0];
-    return { html: quitarPlantilla(mayor.inner), origen: 'main' };
+    return { html: quitarPlantilla(mayor.inner, { conservarCabecera: true }), origen: 'main' };
   }
   const art = bloques(sinCom, 'article');
-  if (art.length === 1) return { html: quitarPlantilla(art[0].inner), origen: 'article' };
+  if (art.length === 1) return { html: quitarPlantilla(art[0].inner, { conservarCabecera: true }), origen: 'article' };
   const body = bloques(sinCom, 'body')[0];
   return { html: quitarPlantilla(body ? body.inner : sinCom), origen: 'body' };
 }
@@ -94,6 +105,7 @@ function contenidoPrincipal(html) {
  */
 function analizar(html, urlBase) {
   const sinCom = html.replace(/<!--[\s\S]*?-->/g, ' ');
+  const visible = quitarInertes(sinCom);
   const head = (bloques(sinCom, 'head')[0] || { inner: sinCom.slice(0, Math.max(0, sinCom.search(/<body\b/i))) }).inner || '';
 
   const abs = (u) => {
@@ -118,12 +130,12 @@ function analizar(html, urlBase) {
   const encabezados = [];
   const reH = /<h([1-6])\b([^>]*)>([\s\S]*?)<\/h\1\s*>/gi;
   let m;
-  while ((m = reH.exec(sinCom)) !== null) encabezados.push({ nivel: Number(m[1]), texto: texto(m[3]), pos: m.index });
+  while ((m = reH.exec(visible)) !== null) encabezados.push({ nivel: Number(m[1]), texto: texto(m[3]), pos: m.index });
 
   const principal = contenidoPrincipal(html);
   const textoPrincipal = texto(principal.html);
 
-  const anclas = bloques(sinCom, 'a').map(a => ({
+  const anclas = bloques(visible, 'a').map(a => ({
     href: a.attrs.href || '',
     abs: abs(a.attrs.href),
     texto: texto(a.inner),
@@ -135,8 +147,13 @@ function analizar(html, urlBase) {
   }));
   const anclasPrincipal = bloques(principal.html, 'a').map(a => ({ href: a.attrs.href || '', abs: abs(a.attrs.href), texto: texto(a.inner), rel: (a.attrs.rel || '').toLowerCase() }));
 
-  const imagenes = etiquetas(sinCom, 'img').map(t => ({
+  // <picture> con una fuente WebP o AVIF: el <img> en JPEG es solo la alternativa para navegadores antiguos
+  const modernas = bloques(visible, 'picture')
+    .filter(p => /type\s*=\s*["']?image\/(webp|avif)/i.test(p.inner) || /<source\b[^>]+srcset\s*=\s*["'][^"']*\.(webp|avif)/i.test(p.inner))
+    .map(p => [p.pos, p.pos + p.raw.length]);
+  const imagenes = etiquetas(visible, 'img').map(t => ({
     ...t.attrs,
+    formatoModerno: modernas.some(([a, b]) => t.pos > a && t.pos < b),
     srcAbs: abs(t.attrs.src || t.attrs['data-src'] || ''),
     tieneAlt: Object.prototype.hasOwnProperty.call(t.attrs, 'alt'),
     pos: t.pos
@@ -174,7 +191,7 @@ function analizar(html, urlBase) {
     tablas: (principal.html.match(/<table\b/gi) || []).length,
     microdatos: /\bitemscope\b/i.test(sinCom),
     rdfa: /\btypeof=["']/i.test(sinCom),
-    iframes: etiquetas(sinCom, 'iframe').map(t => t.attrs)
+    iframes: etiquetas(visible, 'iframe').map(t => t.attrs)
   };
 }
 

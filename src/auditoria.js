@@ -8,18 +8,38 @@
 const { pedir, enParalelo, UA_NAVEGADOR, estadisticas } = require('./http');
 const { analizar, contarPalabras } = require('./html');
 const { auditarPagina, normalizarTexto } = require('./checks/pagina');
+const { tipoRutaLegal, esPaginacion } = require('./util/texto');
 const S = require('./checks/sitio');
 const { entrada } = require('./catalogo');
 const VERSION = require('../package.json').version;
 
 const EXT_NO_HTML = /\.(pdf|jpe?g|png|gif|webp|avif|svg|ico|zip|rar|gz|mp4|mp3|webm|docx?|xlsx?|pptx?|csv|xml|json|txt|css|js|woff2?|ttf|eot)(\?|$)/i;
 
-function clave(u) {
+/** Parámetros de campaña o de sesión: no cambian el contenido de la página. */
+const SEGUIMIENTO = /^(utm_\w+|gclid|gbraid|wbraid|gad_\w+|dclid|fbclid|msclkid|ttclid|twclid|yclid|li_fat_id|igshid|srsltid|mc_[ce]id|_gl|_ga|hsa_\w+|_hs\w+|hsctatracking|phpsessid|jsessionid|sessionid)$/i;
+/** Filtros, ordenaciones, búsquedas y acciones: multiplican las URLs sin aportar páginas nuevas. */
+const NO_ES_PAGINA = /^(share|nb|replytocom|unapproved|moderation-hash|like_comment|add-to-cart|add_to_wishlist|remove_item|orderby|order|sort(by|_by)?|dir|per_?page|min_price|max_price|filter\w*|query_type_\w+|s|q|search|buscar|print|preview\w*|action|_wpnonce|redirect(_to)?)(\[.*\])?$/i;
+
+/** La misma URL sin parámetros de campaña ni fragmento. */
+function sinSeguimiento(u) {
   try {
     const x = new URL(u);
-    return (x.protocol + '//' + x.host.toLowerCase().replace(/^www\./, '') + x.pathname.replace(/\/+$/, '')).replace(/\/index\.(html?|php)$/, '') || '/';
+    x.hash = '';
+    for (const k of [...x.searchParams.keys()]) if (SEGUIMIENTO.test(k)) x.searchParams.delete(k);
+    return x.href;
   } catch { return u; }
 }
+
+/** Identifica una página: mismo contenido, misma clave, aunque cambie la forma de escribir la URL. */
+function clave(u) {
+  try {
+    const x = new URL(sinSeguimiento(u));
+    x.searchParams.sort();
+    const ruta = x.pathname.replace(/%[0-9a-f]{2}/gi, h => h.toUpperCase()).replace(/\/+$/, '').replace(/\/index\.(html?|php)$/, '');
+    return x.protocol + '//' + x.host.toLowerCase().replace(/^www\./, '') + ruta + x.search;
+  } catch { return u; }
+}
+
 
 async function renderizar(urls, avisar) {
   let chromium;
@@ -62,7 +82,8 @@ async function auditar(urlEntrada, op = {}) {
   };
 
   estadisticas.limitadas = 0; estadisticas.fallidas = 0;
-  const inicial = /^https?:\/\//i.test(urlEntrada) ? urlEntrada : 'https://' + urlEntrada;
+  let inicial = /^https?:\/\//i.test(urlEntrada) ? urlEntrada : 'https://' + urlEntrada;
+  try { inicial = new URL(inicial).href; } catch { const err = new Error(`La dirección «${urlEntrada}» no es válida`); err.codigo = 'SIN_ACCESO'; throw err; }
   progreso('Leyendo la página de entrada');
   const portada = await pedir(inicial, { ua: UA_NAVEGADOR });
   if (portada.status !== 200 || !portada.body) {
@@ -96,6 +117,7 @@ async function auditar(urlEntrada, op = {}) {
   const max = op.sitio ? (op.max || 100) : 1;
   const porClave = new Map(); // clave → registro de página
   const cola = [portada.finalUrl];
+  const colaParametros = []; // URLs con parámetros: se dejan para el final por si son variantes de otra página
   const enSitemap = new Set(sm.urls.map(u => clave(u.loc)));
   if (op.sitio) {
     sm.urls.filter(u => new URL(u.loc).host.replace(/^www\./, '') === base.host.replace(/^www\./, '')).forEach(u => cola.push(u.loc));
@@ -115,16 +137,17 @@ async function auditar(urlEntrada, op = {}) {
   };
 
   progreso(op.sitio ? `Rastreando hasta ${max} páginas` : 'Analizando la página');
-  while (cola.length && paginas.length < max) {
+  const siguiente = () => cola.length ? cola.shift() : colaParametros.shift();
+  while ((cola.length || colaParametros.length) && paginas.length < max) {
     const lote = [];
-    while (cola.length && lote.length < (op.concurrencia || 4) && paginas.length + lote.length < max) {
-      const u = cola.shift();
+    while ((cola.length || colaParametros.length) && lote.length < (op.concurrencia || 4) && paginas.length + lote.length < max) {
+      const u = siguiente();
       const k = clave(u);
       if (vistos.has(k)) continue;
       vistos.add(k);
       lote.push(u);
     }
-    if (!lote.length) break;
+    if (!lote.length) continue;
     const registros = await enParalelo(lote, op.concurrencia || 4, procesar);
     for (const reg of registros) {
       paginas.push(reg);
@@ -145,9 +168,9 @@ async function auditar(urlEntrada, op = {}) {
       auditarPagina(ctx);
       Object.assign(reg, {
         doc, indexable: ctx.indexable, canonical: ctx.canonical, tipo: ctx.tipo, palabras: ctx.palabras, cargo: ctx.cargo,
-        valores: ctx.valores, contacto: ctx.contacto, fecha: ctx.fecha, tiposLD: ctx.tiposLD || [], preguntas: ctx.preguntas
+        valores: ctx.valores, contacto: ctx.contacto, nodosLD: ctx.nodosLD || [], fecha: ctx.fecha, tiposLD: ctx.tiposLD || [], preguntas: ctx.preguntas
       });
-      progreso(`${paginas.length}/${Math.min(max, paginas.length + cola.length)} ${reg.finalUrl}`);
+      progreso(`${paginas.length}/${Math.min(max, paginas.length + cola.length + colaParametros.length)} ${reg.finalUrl}`);
 
       // Descubrimiento de enlaces internos
       reg.salientes = [];
@@ -156,16 +179,17 @@ async function auditar(urlEntrada, op = {}) {
       const ctxClaves = new Set(doc.anclasPrincipal.map(a => a.abs && clave(a.abs.split('#')[0])));
       for (const a of doc.anclas) {
         if (!a.abs || !/^https?:/.test(a.abs) || /\bnofollow\b/.test(a.rel)) continue;
-        const destino = a.abs.split('#')[0];
+        const destino = sinSeguimiento(a.abs);
         const hostD = new URL(destino).host.replace(/^www\./, '');
         if (hostD !== base.host.replace(/^www\./, '') || EXT_NO_HTML.test(destino)) continue;
-        if (/\?/.test(destino) && !cfg.seguirParametros) continue;
+        const parametros = [...new URL(destino).searchParams.keys()];
+        if (!cfg.seguirParametros && parametros.some(k => NO_ES_PAGINA.test(k))) continue;
         if (/\/(wp-admin|wp-login|wp-json|feed|xmlrpc|cart|carrito|checkout|my-account|mi-cuenta)\b/i.test(destino)) continue;
         const kd = clave(destino);
         reg.salientes.push(destino);
         if (ctxClaves.has(kd)) reg.contextuales.add(kd);
         if (!profundidad.has(kd)) profundidad.set(kd, p + 1);
-        if (op.sitio && !vistos.has(kd)) cola.push(destino);
+        if (op.sitio && !vistos.has(kd)) (parametros.length ? colaParametros : cola).push(destino);
       }
     }
   }
@@ -213,7 +237,7 @@ async function auditar(urlEntrada, op = {}) {
   } else {
     // En modo página, la portada aporta también las páginas clave de la entidad
     const doc = html[0] && html[0].doc;
-    if (doc && html[0].tipo.esPortada) paginasClave(doc.anclas.map(a => a.abs || ''), hs, doc.lang);
+    if (doc && html[0].tipo.esPortada) paginasClave(doc.anclas.map(a => a.abs || ''), hs, esDeEspana(html, base));
   }
 
   if (estadisticas.limitadas) {
@@ -245,12 +269,25 @@ async function auditar(urlEntrada, op = {}) {
   };
 }
 
-function paginasClave(hrefs, h, lang) {
+/**
+ * ¿Es una web española? El aviso legal lo exige la LSSI a quien está establecido en España:
+ * pedírselo a una web mexicana o argentina por estar en castellano sería un error.
+ */
+function esDeEspana(html, base) {
+  const lang = (html[0].doc.lang || '').toLowerCase().replace('_', '-');
+  if (/\.(es|cat|eus|gal|barcelona|madrid)$/i.test(base.hostname)) return true;
+  if (/^(ca|gl|eu)(-|$)/.test(lang) || lang === 'es-es') return true;
+  return html.some(p => p.doc.anclas.some(a => /^tel:\s*(\+|00)34/i.test(a.href || '')) ||
+    p.nodosLD.some(n => /^(ES|ESP|Espa[nñ]a|Espanya|Spain)$/i.test([].concat(n.addressCountry?.name || n.addressCountry || '')[0] || '')) ||
+    /(?:\+|\b00)34[\s.-]?[6789]\d{2}|\b(?:N\.?I\.?F|C\.?I\.?F)\.?:?\s*[A-Z]?-?\d{7,8}/i.test(p.doc.textoCompleto || ''));
+}
+
+function paginasClave(hrefs, h, enEspana) {
   const rutas = hrefs.map(u => { try { return decodeURIComponent(new URL(u).pathname).toLowerCase(); } catch { return ''; } });
   const tiene = (re) => rutas.some(r => re.test(r)) || hrefs.some(u => /^mailto:/i.test(u) && re.source.includes('contact'));
   if (!tiene(/contact|contacto|contactar|contacte|contactanos|hablemos|presupuesto/)) h('pagina-contacto-falta', 'bajo');
   if (!tiene(/sobre|about|quien|quienes|qui-som|nosotros|equipo|team|empresa|conoce|historia|trayectoria/)) h('pagina-sobre-falta', 'bajo');
-  if (/^(es|ca|gl|eu)/i.test(lang || '') && !tiene(/legal|privacidad|privacitat|privacy/)) h('aviso-legal-falta', 'medio');
+  if (enEspana && !rutas.some(r => tipoRutaLegal(r) === 'legal')) h('aviso-legal-falta', 'medio');
 }
 
 /** Similitud de Jaccard sobre trozos de 5 palabras: detecta páginas casi idénticas. */
@@ -270,8 +307,7 @@ function jaccard(a, b) {
 
 async function cruzado({ paginas, html, porClave, enSitemap, sm, profundidad, h, base, cfg, op }) {
   const indexables = html.filter(p => p.indexable && (!p.canonical || clave(p.canonical) === clave(p.finalUrl)));
-  // La paginación (/page/2/) repite title y H1 por diseño y Google lo considera correcto
-  const paginables = indexables.filter(p => !/\/(page|pagina)\/\d+\/?$/i.test(new URL(p.finalUrl).pathname));
+  const paginables = indexables.filter(p => !esPaginacion(p.finalUrl));
   const hs = h(base.origin + '/');
 
   // Duplicados de title, meta y H1
@@ -359,14 +395,14 @@ async function cruzado({ paginas, html, porClave, enSitemap, sm, profundidad, h,
       else if (reg.canonical && clave(reg.canonical) !== clave(reg.finalUrl)) h(u.loc)('sitemap-url-canonical', 'medio', `Canonical: ${reg.canonical}`);
     }
     for (const p of indexables) {
-      if (!enSitemap.has(p.clave) && !enSitemap.has(clave(p.url)) && !p.tipo.esLegal && !/\/(page|pagina)\/\d+\/?$/i.test(new URL(p.finalUrl).pathname)) h(p.finalUrl)('fuera-sitemap', 'bajo');
+      if (!enSitemap.has(p.clave) && !enSitemap.has(clave(p.url)) && !p.tipo.esLegal && !esPaginacion(p.finalUrl)) h(p.finalUrl)('fuera-sitemap', 'bajo');
     }
   }
 
   // Páginas clave de la entidad, con todos los enlaces del sitio
   const todos = html.flatMap(p => p.doc.anclas.map(a => a.abs || a.href || ''));
-  paginasClave([...new Set(todos)], hs, html[0].doc.lang);
-  if (!html.some(p => p.contacto && (p.contacto.tel || p.contacto.mail))) hs('contacto-falta', 'medio', 'Ninguna página rastreada tiene un enlace tel: o mailto:');
+  paginasClave([...new Set(todos)], hs, esDeEspana(html, base));
+  if (!html.some(p => p.contacto && (p.contacto.tel || p.contacto.mail || p.contacto.otro))) hs('contacto-falta', 'medio', 'Ninguna página rastreada muestra un teléfono, un correo ni un enlace de mensajería');
 
   // Coherencia: cargo en firmas y datos configurados
   const cargos = {};
@@ -388,4 +424,4 @@ async function cruzado({ paginas, html, porClave, enSitemap, sm, profundidad, h,
   }
 }
 
-module.exports = { auditar, clave, contarPalabras };
+module.exports = { auditar, clave, sinSeguimiento, contarPalabras };

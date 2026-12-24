@@ -32,23 +32,23 @@ const HERRAMIENTAS = [
   },
   {
     name: 'estudio_linkedin_ssi',
-    description: 'Analiza el Social Selling Index de LinkedIn (cuatro pilares de 0 a 25) y devuelve estado por pilar y plan de acción. Las puntuaciones se copian de linkedin.com/sales/ssi.',
+    description: 'Estudio de LinkedIn. Con la exportación oficial de datos de la cuenta analiza el perfil y la actividad mes a mes (en local; solo devuelve recuentos). Con las cuatro puntuaciones del SSI, el estado de cada pilar y un plan de acción. El SSI lo copia el usuario de linkedin.com/sales/ssi, pero no todas las cuentas lo ven y LinkedIn ya no lo recomienda como medida: si no lo tiene, usa la exportación.',
     inputSchema: {
       type: 'object',
       properties: {
-        marca: { type: 'number', description: 'Establecer tu marca profesional (0-25)' },
+        exportacion: { type: 'string', description: 'Ruta local del ZIP o la carpeta de «Obtener una copia de tus datos»' },
+        marca: { type: 'number', description: 'SSI: establecer tu marca profesional (0-25)' },
         personas: { type: 'number', description: 'Encontrar a las personas adecuadas (0-25)' },
         interaccion: { type: 'number', description: 'Interactuar ofreciendo información (0-25)' },
         relaciones: { type: 'number', description: 'Establecer relaciones (0-25)' },
         sector: { type: 'number', description: 'Top % en tu sector (opcional)' },
         red: { type: 'number', description: 'Top % en tu red (opcional)' }
-      },
-      required: ['marca', 'personas', 'interaccion', 'relaciones']
+      }
     }
   },
   {
     name: 'visibilidad_ia',
-    description: 'Pregunta a ChatGPT, Claude, Perplexity y Gemini (por API, con las claves configuradas en el entorno del servidor) y mide si mencionan y enlazan la marca. Tiene coste en la cuenta del usuario.',
+    description: 'Pregunta a ChatGPT, Claude, Perplexity y Gemini (por API, con las claves configuradas en el entorno del servidor) y mide con qué frecuencia nombran la marca, si leen y citan su web y qué competidores salen, con margen de error. Cada respuesta se cobra en la cuenta del usuario: son consultas × asistentes × repeticiones. Di cuántas serán antes de usarla.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -57,6 +57,9 @@ const HERRAMIENTAS = [
         consultas: { type: 'array', items: { type: 'string' } },
         categoria: { type: 'string', description: 'Para generar consultas si no se indican, p. ej. «consultor SEO»' },
         zona: { type: 'string' },
+        pais: { type: 'string', description: 'Código de dos letras desde el que se pregunta, p. ej. ES' },
+        ciudad: { type: 'string' },
+        repeticiones: { type: 'integer', description: 'Veces que se repite cada consulta. Con una sola el margen es enorme', default: 1, minimum: 1, maximum: 20 },
         competidores: { type: 'array', items: { type: 'string' } }
       },
       required: ['marca']
@@ -84,11 +87,14 @@ async function ejecutar(nombre, a) {
     return markdown(construir(r));
   }
   if (nombre === 'estudio_linkedin_ssi') {
-    const r = await auditoriaCompleta({ marca: false, linkedin: { ssi: { marca: a.marca, personas: a.personas, interaccion: a.interaccion, relaciones: a.relaciones, sector: a.sector ?? null, red: a.red ?? null } } }, progreso);
+    const conSSI = ['marca', 'personas', 'interaccion', 'relaciones'].every(k => a[k] !== undefined);
+    if (!conSSI && !a.exportacion) throw new Error('Hace falta la exportación de LinkedIn (exportacion) o las cuatro puntuaciones del SSI');
+    const ssi = conSSI ? { marca: a.marca, personas: a.personas, interaccion: a.interaccion, relaciones: a.relaciones, sector: a.sector ?? null, red: a.red ?? null } : null;
+    const r = await auditoriaCompleta({ marca: false, linkedin: { ssi, exportacion: a.exportacion } }, progreso);
     return markdown(construir(r));
   }
   if (nombre === 'visibilidad_ia') {
-    const r = await auditoriaCompleta({ marca: false, ia: { activar: true, ...a } }, progreso);
+    const r = await auditoriaCompleta({ marca: false, ia: { ...a, activar: true, repeticiones: Math.min(a.repeticiones || 1, 20) } }, progreso);
     return markdown(construir(r));
   }
   if (nombre === 'generar_borrador') {

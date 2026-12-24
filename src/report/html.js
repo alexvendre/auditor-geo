@@ -7,7 +7,19 @@ const { NOMBRE_SEV } = require('../informe');
 const { alcance, titulo } = require('./terminal');
 const { NIVELES, CONSULTADAS } = require('../respaldo');
 
+const { seccionIA, CSS: CSS_IA } = require('./ia');
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Actividad de LinkedIn por meses, según la exportación de la cuenta. */
+function tablaMensual(am) {
+  if (!am) return '';
+  const nombre = (m) => new Date(m + '-15T12:00:00Z').toLocaleDateString('es-ES', { month: 'short' });
+  return `<h3>Mes a mes</h3>
+<div class="tabla"><table class="meses"><thead><tr><th>Actividad</th>${am.meses.map((m, i) => `<th>${nombre(m)}${i === am.meses.length - 1 ? '*' : ''}</th>`).join('')}</tr></thead><tbody>
+${am.series.map(s => `<tr><th scope="row">${esc(s.nombre)}<br><span class="dim">${esc(s.pilar)}</span></th>${s.valores.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}
+</tbody></table></div>
+<p class="dim">* Mes sin terminar. Agrupado por los cuatro pilares del SSI. LinkedIn ya no lo recomienda como medida, así que aquí se mira la actividad real y no una puntuación.</p>`;
+}
 
 function html(inf, { autor = '', marca = '' } = {}) {
   const m = inf.meta;
@@ -124,9 +136,10 @@ ul.lista{padding-left:20px}
 .pista i.mejorable{background:var(--medio)}.pista i.debil{background:var(--alto)}
 .grande{font-size:44px;font-weight:700;line-height:1;letter-spacing:-.02em}
 .plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:16px}
+.meses th,.meses td{white-space:nowrap}.meses td{font-variant-numeric:tabular-nums}.meses tbody th{color:var(--txt);font-size:14px}.meses .dim{font-weight:400;font-size:13px}
 .plan .cifra ul{margin:8px 0 0;padding-left:18px;font-size:14px}
 @media (max-width:560px){.pilar{grid-template-columns:1fr auto}.pilar .pista{grid-column:1/-1;grid-row:2}}
-footer{margin-top:60px;color:var(--dim);font-size:13px;border-top:1px solid var(--borde);padding-top:20px}
+${inf.ia ? CSS_IA : ''}footer{margin-top:60px;color:var(--dim);font-size:13px;border-top:1px solid var(--borde);padding-top:20px}
 @media print{body{background:#fff}.hallazgo{break-inside:avoid}details{display:block}details>summary{pointer-events:none}details:not([open])>.cuerpo{display:block}a{color:inherit;text-decoration:none}}
 </style>
 </head>
@@ -186,9 +199,9 @@ ${paginas}
 <div class="nota">
 ${m.modulos && m.modulos.web ? `<p><strong>Web.</strong> La auditoría lee el HTML tal como lo entrega el servidor, que es lo que procesan la mayoría de rastreadores de IA${m.opciones.render ? ', y lo compara con la página renderizada en un navegador' : ''}. Se revisan robots.txt (RFC 9309), sitemaps, directivas de indexación, metadatos, encabezados, datos estructurados, enlaces, imágenes, señales de entidad y la respuesta del servidor a ${(inf.sitio.bots || []).length} rastreadores de IA, contrastada con Googlebot para descartar falsos positivos.</p>` : ''}
 ${inf.marca ? '<p><strong>Marca.</strong> Se compara cómo se nombra la marca en el marcado, el title, el pie y llms.txt, se revisa la ficha de la entidad y se comprueba que cada perfil externo existe y enlaza de vuelta. LinkedIn, Instagram, X o Facebook bloquean las comprobaciones automáticas: esos perfiles se marcan como «no verificables», no como errores.</p>' : ''}
-${inf.ia ? '<p><strong>Visibilidad en IA.</strong> Se consultan las API de los asistentes con búsqueda web activada. Las respuestas de la API se parecen a las de la aplicación de consumo, pero no son idénticas, y varían entre ejecuciones: los resultados son una muestra con fecha, útiles para comparar en el tiempo con las mismas consultas, no una garantía de lo que verá cada usuario.</p>' : ''}
+${inf.ia ? '<p><strong>Visibilidad en IA.</strong> Se consultan las API de los asistentes con búsqueda web activada. Se parecen a la aplicación que usa la gente, pero no son idénticas, y contestan distinto cada vez: por eso se da una frecuencia con su margen (intervalo de Wilson al 95 %) y no una posición. Las preguntas que ya nombran la marca se cuentan aparte, porque ahí el asistente repite el nombre aunque no sepa nada. El margen vale para estas consultas, no para cualquier pregunta. Un competidor solo figura por delante si la diferencia no cabe en el azar (prueba exacta de los signos).</p>' : ''}
 ${inf.registros ? '<p><strong>Registros del servidor.</strong> Se cuentan las visitas de cada rastreador por su user-agent. Cualquiera puede escribir ese user-agent, así que solo las visitas verificadas por IP (rangos que publican OpenAI, Anthropic, Perplexity, Google, Bing, Amazon y otros, o DNS inverso) prueban que es el bot real. Meta, por ejemplo, no publica un archivo de rangos: sus visitas quedan sin verificar.</p>' : ''}
-${inf.linkedin ? '<p><strong>LinkedIn.</strong> LinkedIn no permite leer el SSI ni los perfiles de forma automatizada. Se usan las puntuaciones que el usuario copia de linkedin.com/sales/ssi y la exportación oficial de datos de su cuenta, procesada en local: el informe solo muestra recuentos, nunca nombres ni mensajes. Las bandas «débil / mejorable / fuerte» son de esta herramienta; LinkedIn solo publica la posición relativa en tu sector y tu red.</p>' : ''}
+${inf.linkedin ? '<p><strong>LinkedIn.</strong> LinkedIn no permite leer los perfiles de forma automatizada. Se usa la exportación oficial de datos de la cuenta, procesada en local, y el SSI si el usuario lo copia (LinkedIn ya no lo recomienda como medida y no lo muestra en todas las cuentas): el informe solo muestra recuentos, nunca nombres ni mensajes. Las bandas «débil / mejorable / fuerte» son de esta herramienta; LinkedIn solo publica la posición relativa en tu sector y tu red.</p>' : ''}
 <p><strong>En qué se apoya cada aviso.</strong> ${Object.values(NIVELES).map(n => `<em>${esc(n.nombre)}</em>: ${esc(n.explica)}`).join(' ')} Fuentes consultadas el ${esc(new Date(CONSULTADAS + 'T12:00:00Z').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }))}: los buscadores cambian su documentación, así que abre el enlace antes de una decisión importante.</p>
 <p><strong>Qué no hace:</strong> no sustituye a Google Search Console ni a Bing Webmaster Tools, que dicen qué está indexado; no garantiza apariciones en asistentes de IA; no puntúa del 0 al 100, porque una nota agregada mezcla lo que depende de ti con lo que depende del alojamiento o de terceros. Las comprobaciones de contenido (respuesta directa, fuentes, datos) son heurísticas: señalan dónde mirar, no sustituyen el criterio.</p>
 <p class="dim">Duración: ${m.duracionS} s${m.paginas ? ` · ${m.paginas} URL solicitadas` : ''} · auditor-geo ${esc(m.version)}</p>
@@ -234,10 +247,10 @@ ${x.pilares.map(p => `<div class="pilar"><span>${esc(p.nombre)}</span><span clas
     const celdas = [
       e.red && [e.red.contactos, 'contactos'], e.red && ['+' + e.red.nuevos90, 'contactos nuevos (90 días)'],
       [a.publicaciones90 ?? '—', `publicaciones (90 días) · ~${a.porSemana ?? 0}/sem.`], a.comentarios90 != null && [a.comentarios90, 'comentarios (90 días)'],
-      [e.recomendaciones ?? 0, 'recomendaciones'], e.aptitudes != null && [e.aptitudes, 'aptitudes']
+      e.recomendaciones != null && [e.recomendaciones, 'recomendaciones'], e.aptitudes != null && [e.aptitudes, 'aptitudes']
     ].filter(Boolean);
     out.push(`<section id="linkedin-actividad"><h2>LinkedIn · perfil y actividad</h2><div class="cifras">${celdas.map(([v, t]) => `<div class="cifra"><b>${esc(v)}</b>${esc(t)}</div>`).join('')}</div>
-<p class="dim">Datos de la exportación oficial de la cuenta, procesados en local. Solo se muestran recuentos.${a.ultimaPublicacion ? ` Última publicación: ${esc(a.ultimaPublicacion)}.` : ''}</p></section>`);
+<p class="dim">Datos de la exportación oficial de la cuenta, procesados en local. Solo se muestran recuentos.${a.ultimaPublicacion ? ` Última publicación: ${esc(a.ultimaPublicacion)}.` : ''}</p>${tablaMensual(e.actividadMensual)}</section>`);
   }
   const rg = inf.registros;
   if (rg) {
@@ -249,16 +262,8 @@ ${rg.bots.map(b => { const err = (b.estados['4xx'] || 0) + (b.estados['5xx'] || 
 </tbody></table></div>` : '<p>Ningún rastreador conocido en el periodo.</p>'}
 ${rg.otros && rg.otros.length ? `<p class="dim">Otros bots en el registro (herramientas SEO, monitores, scrapers): ${esc(rg.otros.map(o => `${o.nombre} (${o.visitas})`).join(', '))}.</p>` : ''}</section>`);
   }
-  const ia = inf.ia;
-  if (ia && ia.registros && ia.registros.length) {
-    const ok = ia.registros.filter(r => !r.error);
-    out.push(`<section id="visibilidad-ia"><h2>Visibilidad en asistentes de IA</h2>
-<p class="dim">${ia.consultas.length} consultas · ${esc(new Date(ia.registros[0].fecha).toLocaleDateString('es-ES'))}. Muestra puntual: compárala con las mismas consultas cada mes.</p>
-<div class="cifras">${ia.proveedores.map(p => `<div class="cifra ${p.menciones ? 'ok' : 'alto'}"><b>${p.menciones}/${p.respuestas}</b>${esc(p.proveedor)}<br><span class="dim">${p.enlaces} con enlace</span></div>`).join('')}</div>
-<div class="tabla"><table><thead><tr><th>Consulta</th><th>Asistente</th><th>Menciona</th><th>Enlaza</th><th>Competidores</th><th>Fuentes</th></tr></thead><tbody>
-${ok.map(r => `<tr><td>${esc(r.consulta)}</td><td>${esc(r.herramienta)}<br><span class="dim">${esc(r.modelo || '')}</span></td><td class="${r.mencionada ? 'si' : 'no'}">${r.mencionada ? 'Sí' : 'No'}</td><td class="${r.enlazada ? 'si' : 'no'}">${r.enlazada ? (r.posicionCita ? `Sí (#${r.posicionCita})` : 'Sí') : 'No'}</td><td>${esc(r.competidores.join(', ') || '—')}</td><td class="dim">${esc(r.fuentes.slice(0, 5).join(', '))}</td></tr>`).join('')}
-</tbody></table></div></section>`);
-  }
+  const ia = seccionIA(inf.ia, esc);
+  if (ia) out.push(ia);
   const mc = inf.marca;
   if (mc) {
     out.push(`<section id="marca"><h2>Marca y entidad</h2>

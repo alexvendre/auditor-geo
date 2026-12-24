@@ -1,4 +1,5 @@
 'use strict';
+const { rango, n100 } = require('./ia');
 const { NOMBRE_SEV } = require('../informe');
 
 function terminal(inf, { color = true, detalle = false } = {}) {
@@ -138,8 +139,11 @@ function modulos(inf, L, c) {
   const ia = inf.ia;
   if (ia && ia.proveedores && ia.proveedores.length) {
     L.push('');
-    L.push(`${c.neg}Visibilidad en asistentes de IA${c.off}  ${c.dim}${ia.consultas.length} consultas${c.off}`);
-    ia.proveedores.forEach(p => L.push(`  ${p.proveedor.padEnd(26)} ${p.menciones}/${p.respuestas} menciones · ${p.enlaces} con enlace a la web`));
+    L.push(`${c.neg}Visibilidad en asistentes de IA${c.off}  ${c.dim}${ia.registros.filter(r => !r.error).length} respuestas a ${ia.consultas.length} consultas${c.off}`);
+    const ancho = Math.max(...ia.frecuencias.map(f => f.nombre.length), 12) + 2;
+    ia.frecuencias.forEach(f => L.push(`  ${f.propia ? c.neg : ''}${f.nombre.padEnd(ancho)}${c.off}${`${f.k} de ${f.n}`.padStart(11)}  ${`${n100(f.p)} %`.padStart(5)}  ${c.dim}margen ${rango(f)}${c.off}`));
+    ia.proveedores.filter(p => p.n).forEach(p => L.push(`  ${c.dim}${p.proveedor}: te nombra ${p.menciones.k} de ${p.n} · lee tu web ${p.leidas.k} · la cita ${p.citas.k}${c.off}`));
+    ia.proveedores.filter(p => p.marca.n).forEach(p => L.push(`  ${c.dim}${p.proveedor}, al preguntar por la marca: cita tu web en ${p.marca.citas} de ${p.marca.n}${c.off}`));
   }
   const mc = inf.marca;
   if (mc && mc.perfiles && mc.perfiles.length) {

@@ -13,9 +13,13 @@ repositorio y funcionan igual que en la 1.0.0.
 
 **Módulos nuevos**
 - Marca y entidad: coherencia del nombre, ficha de la entidad, perfiles externos y Wikidata.
-- Visibilidad en asistentes de IA por API, con historial.
-- LinkedIn: Social Selling Index y exportación oficial de datos, procesada en local.
-- Rastreo real a partir de los registros del servidor (`auditor-geo logs`).
+- Visibilidad en asistentes de IA por API: con qué frecuencia nombran la marca y sus competidores
+  (con margen de error), si leen la web y si la citan, qué buscan por dentro y qué cambia entre
+  mediciones. Las preguntas que ya nombran la marca se cuentan aparte y no se informa de posiciones.
+- LinkedIn: perfil y actividad mes a mes desde la exportación oficial, procesada en local, lista de
+  comprobación y Social Selling Index si la cuenta aún lo muestra.
+- Rastreo real a partir de los registros del servidor (`auditor-geo logs`), con verificación por
+  IPv4, IPv6 y DNS inverso.
 - Comparación con una auditoría anterior (`--comparar`).
 - Generadores de llms.txt, robots.txt y JSON-LD (`auditor-geo generar`).
 - Servidor MCP (`bin/mcp.js`) para usarlo desde Claude u otros asistentes.
@@ -24,6 +28,8 @@ repositorio y funcionan igual que en la 1.0.0.
 - El comando `auditor-geo` que se instala con el paquete es ahora el auditor completo. Los programas
   originales se siguen ejecutando con `node auditor-geo.js` y `node auditor-web.js`.
 - `npm test` ejecuta todas las pruebas, además del test de humo.
+- El auditor nuevo no acepta opciones que no existen: avisa y sugiere la que se parece. Una opción mal
+  escrita que se ignora en silencio cambia el resultado sin que nadie lo vea.
 
 ## 1.0.0 · 2026-12-18
 

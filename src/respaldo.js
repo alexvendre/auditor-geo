@@ -80,7 +80,7 @@ const FUENTES = {
   'cloudflare-ia': f('Cloudflare', 'Opciones para el tráfico de IA', 'https://developers.cloudflare.com/changelog/post/2026-07-01-ai-traffic-options/'),
   'cloudflare-senales': f('Cloudflare', 'robots.txt gestionado y uso del contenido', 'https://blog.cloudflare.com/control-content-use-for-ai-training'),
   llmstxt: f('llmstxt.org', 'Propuesta llms.txt', 'https://llmstxt.org'),
-  ssi: f('LinkedIn', 'Social Selling Index', 'https://business.linkedin.com/sales-solutions/social-selling/the-social-selling-index-ssi'),
+  ssi: f('LinkedIn', 'Del Social Selling Index (SSI) a la IA', 'https://business.linkedin.com/sales-solutions/social-selling/the-social-selling-index-ssi'),
 
   vercel: f('Vercel', 'Los rastreadores de IA no ejecutan JavaScript (dic. 2024)', 'https://vercel.com/blog/the-rise-of-the-ai-crawler'),
   searchviu: f('searchVIU', 'Rastreadores de IA y JavaScript', 'https://www.searchviu.com/en/guides/ai-crawlers-javascript-rendering/'),
@@ -218,7 +218,6 @@ const RESPALDO = {
   'enlace-a-redireccion': 'practica',
   profundidad: 'practica',
   'fuera-sitemap': 'oficial google-sitemap',
-  'enlace-roto-externo': 'hecho',
 
   'ttfb-lento': 'oficial webdev-ttfb',
   'html-pesado': 'oficial google-googlebot',
@@ -263,6 +262,12 @@ const RESPALDO = {
   'ia-mencion-sin-enlace': 'hecho ahrefs-enlaces',
   'ia-competidores-delante': 'hecho sparktoro',
   'ia-fuentes-citadas': 'hecho',
+  'ia-marca-sin-web': 'hecho',
+  'ia-leida-no-citada': 'hecho',
+  'ia-busquedas-internas': 'hecho',
+  'ia-tendencia': 'hecho sparktoro',
+  'ia-muestra-corta': 'hecho sparktoro',
+  'ia-sin-busqueda': 'hecho',
 
   'ssi-pilar-debil': 'criterio ssi',
   'ssi-pilar-mejorable': 'criterio ssi',

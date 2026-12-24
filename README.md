@@ -5,8 +5,8 @@
 Comprueba si una web puede ser **rastreada, indexada, entendida y citada** por Google, Bing y los
 asistentes de IA (ChatGPT, Claude, Perplexity, Gemini, Copilot); si la **marca** está bien definida
 como entidad y conectada con sus perfiles; si los asistentes **la mencionan** cuando un cliente
-pregunta; y cómo está su **LinkedIn** (Social Selling Index, perfil y actividad). Todo en un único
-informe priorizado que se puede entregar tal cual.
+pregunta y con qué frecuencia; y cómo está su **LinkedIn** (perfil, actividad y, si lo tienes, SSI).
+Todo en un único informe priorizado que se puede entregar tal cual.
 
 ```bash
 git clone https://github.com/alexvendre/auditor-geo.git && cd auditor-geo
@@ -49,10 +49,10 @@ Acceso
 
 | Módulo | Qué responde | Cómo |
 |---|---|---|
-| **Web: SEO, GEO y AEO** | ¿Pueden buscadores y asistentes leer, entender y citar la web? | Más de 100 comprobaciones sobre el HTML que entrega el servidor, una página o el sitio entero |
+| **Web: SEO, GEO y AEO** | ¿Pueden buscadores y asistentes leer, entender y citar la web? | Comprobaciones sobre el HTML que entrega el servidor, en una página o en el sitio entero. Cada una dice en qué se apoya |
 | **Marca y entidad** | ¿Está claro quién es la marca y lo confirman otras fuentes? | Nombre, ficha de la entidad, perfiles externos, Wikidata y Knowledge Graph |
-| **Visibilidad en IA** | ¿Te mencionan los asistentes cuando un cliente pregunta? | Consultas reales a sus API con búsqueda web, con historial para comparar entre meses |
-| **LinkedIn** | ¿Qué falla en tu SSI y en tu perfil, y qué hacer? | SSI, exportación oficial de datos de la cuenta y lista de comprobación |
+| **Visibilidad en IA** | ¿Con qué frecuencia te nombran los asistentes, y te leen o te citan? | Consultas repetidas a sus API con búsqueda web, con margen de error y comparación entre meses |
+| **LinkedIn** | ¿Qué falla en tu perfil y cómo evoluciona tu actividad? | Exportación oficial de datos de la cuenta, lista de comprobación y SSI si lo tienes |
 | **Rastreo real** | ¿Qué bots visitan de verdad la web y qué reciben? | Registros de acceso del servidor, con verificación de IP |
 
 ### 1. Web: SEO, GEO y AEO
@@ -97,48 +97,71 @@ Buscadores y modelos no posicionan páginas, reconocen **entidades**. Se comprue
 ### 3. Visibilidad en asistentes de IA
 
 Hace a ChatGPT, Claude, Perplexity y Gemini (por API y con búsqueda web) las preguntas que haría un
-cliente. Para cada respuesta registra herramienta, modelo, fecha y consulta, y además:
+cliente, varias veces, y contesta a esto:
 
-- si **menciona** la marca y si **enlaza** la web, y en qué posición;
-- qué **competidores** aparecen;
-- qué **fuentes** cita.
+- **¿Te nombran cuando no preguntan por ti?** Con qué frecuencia y con qué margen de error.
+- **¿Y a tus competidores?** Solo dice que alguien va por delante si la diferencia no cabe en el azar.
+- **¿Leen tu web? ¿La citan?** No es lo mismo: si la leen y no la citan, el problema no es de acceso.
+- **¿Qué buscan por dentro** antes de contestar y en qué webs se apoyan?
+- **¿Has cambiado** desde la última vez, con las mismas consultas y los mismos asistentes?
 
-Los resultados se acumulan en un historial JSONL para comparar mes a mes con las mismas consultas.
+Cómo mide, y por qué así:
 
-- Usa **tus claves** y **tiene coste**. Solo se ejecuta con `--ia` o con `"activar": true` en el proyecto.
-- La API no es la aplicación de consumo y las respuestas varían entre ejecuciones. Es una muestra
-  con fecha, no una garantía de lo que verá cada usuario.
+- **Las preguntas que ya nombran la marca se cuentan aparte.** Ahí el asistente repite el nombre
+  aunque no sepa nada de ti.
+- **No informa de la posición.** SparkToro repitió las mismas preguntas 2.961 veces y obtuvo la misma
+  lista en el mismo orden [menos de una vez de cada mil](https://sparktoro.com/blog/new-research-ais-are-highly-inconsistent-when-recommending-brands-or-products-marketers-should-take-care-when-tracking-ai-visibility/).
+- **Una respuesta suelta no dice casi nada.** Con 5 respuestas y ninguna mención, la frecuencia real
+  puede llegar al 43 %. Con unas 40, el margen baja a ±15 puntos: usa `--repeticiones`.
+- **Una respuesta cortada, rechazada o con la búsqueda fallida no entra en la muestra.**
 
-| Asistente | Variable | Notas |
-|---|---|---|
-| ChatGPT | `OPENAI_API_KEY` | API Responses con `web_search`; modelo en `OPENAI_MODEL` |
-| Claude | `ANTHROPIC_API_KEY` | Requiere `npm install @anthropic-ai/sdk`; modelo en `CLAUDE_MODEL` |
-| Perplexity | `PERPLEXITY_API_KEY` | Sonar; modelo en `PERPLEXITY_MODEL` |
-| Gemini | `GEMINI_API_KEY` | Grounding con Google Search; modelo en `GEMINI_MODEL` |
+Usa **tus claves** y **tiene coste**: consultas × asistentes × repeticiones. Solo se ejecuta con el
+subcomando `ia`, con `--ia` o con `"activar": true` en el proyecto. Con `--historial-ia` guarda cada
+respuesta en cuanto llega, porque ya está pagada. La API no es la aplicación que usa la gente: se
+parecen, no son idénticas.
 
-### 4. LinkedIn: SSI, perfil y actividad
+| Asistente | Clave | Qué usa | Para elegir otro modelo |
+|---|---|---|---|
+| ChatGPT | `OPENAI_API_KEY` | API Responses con `web_search`. No guarda las respuestas (`store: false`) | `OPENAI_MODEL` |
+| Claude | `ANTHROPIC_API_KEY` o `ant auth login` | API Messages con `web_search`. Necesita `npm install @anthropic-ai/sdk` | `CLAUDE_MODEL` |
+| Perplexity | `PERPLEXITY_API_KEY` | Agent API con `web_search` | `PERPLEXITY_MODEL` |
+| Gemini | `GEMINI_API_KEY` | Grounding con Google Search. No admite ubicación | `GEMINI_MODEL` |
 
-LinkedIn no permite leer el SSI ni los perfiles de forma automatizada (sus condiciones prohíben el
-scraping). Por eso el estudio usa datos que obtienes tú legítimamente:
+Los modelos por defecto están en [`src/ia-proveedores.js`](src/ia-proveedores.js), y el informe anota
+cuál contestó. Para Claude, sin crear una clave:
 
-1. **SSI**: las cuatro puntuaciones de [linkedin.com/sales/ssi](https://www.linkedin.com/sales/ssi)
-   (0–25 cada una) y, si quieres, tu posición en tu sector y en tu red. El informe incluye:
-   - el estado de cada pilar;
-   - el **plan de acción** para los dos más bajos;
-   - la **evolución** si guardas el historial.
-2. **Exportación de datos** (Ajustes → Privacidad de datos → Obtener una copia de tus datos), en ZIP
-   o carpeta. Analiza:
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+El modelo de Claude por defecto exige que la organización conserve los datos 30 días. Si la tuya
+tiene retención cero, elige otro en `CLAUDE_MODEL`. Si los filtros de seguridad rechazan una pregunta,
+la API la pasa a otro modelo de Claude (`fallbacks`).
+
+### 4. LinkedIn: perfil, actividad y SSI
+
+LinkedIn no permite leer los perfiles de forma automatizada (sus condiciones prohíben el scraping).
+Por eso el estudio usa datos que obtienes tú legítimamente:
+
+1. **Exportación de datos** (Ajustes → Privacidad de datos → Obtener una copia de tus datos), en ZIP
+   o carpeta. LinkedIn la manda [en dos entregas](https://www.linkedin.com/help/linkedin/answer/50191):
+   primero el perfil y, hasta 48 horas después, la actividad. Analiza:
    - el titular, el extracto y la experiencia;
    - las aptitudes y las recomendaciones;
-   - el crecimiento de la red;
-   - las publicaciones, los comentarios y las invitaciones personalizadas.
+   - publicaciones, comentarios, reacciones, contactos e invitaciones **mes a mes**, agrupados por
+     los cuatro pilares del SSI.
 
    **Se procesa en local** y el informe solo muestra recuentos, nunca nombres, correos ni mensajes.
-3. **Lista de comprobación** ([`ejemplos/linkedin-checklist.json`](ejemplos/linkedin-checklist.json))
+2. **Lista de comprobación** ([`ejemplos/linkedin-checklist.json`](ejemplos/linkedin-checklist.json))
    para lo que no está en la exportación: foto, banner, URL personalizada, destacados, servicios…
+3. **SSI**, si tu cuenta aún lo muestra en [linkedin.com/sales/ssi](https://www.linkedin.com/sales/ssi):
+   las cuatro puntuaciones (0–25) y, si quieres, tu posición en tu sector y en tu red. El informe
+   incluye el estado de cada pilar, un **plan de acción** para los dos más bajos y la **evolución**.
 
-> Las bandas «débil / mejorable / fuerte» son de esta herramienta: dividen la escala de 0 a 25 en
-> tramos. LinkedIn no publica referencias absolutas, solo tu posición relativa en tu sector y tu red.
+> LinkedIn dice en [su propia página](https://business.linkedin.com/sales-solutions/social-selling/the-social-selling-index-ssi)
+> que el SSI ya no refleja bien cómo se vende hoy, y varias guías indican que desde 2026 solo lo ven
+> las cuentas con Sales Navigator. Por eso el estudio no depende de él. Las bandas «débil / mejorable /
+> fuerte» son de esta herramienta: LinkedIn solo publica tu posición relativa.
 
 ---
 
@@ -152,14 +175,13 @@ node bin/auditor.js https://tudominio.com
 node bin/auditor.js https://tudominio.com --sitio --max 300 --html --autor "Tu nombre"
 
 # Estudio de LinkedIn
-node bin/auditor.js linkedin --ssi 18.5,12,15,20,8,12 \
-  --linkedin-export Basic_LinkedInDataExport.zip \
-  --linkedin-checklist mi-checklist.json --historial-ssi historial/ssi.jsonl --html
+node bin/auditor.js linkedin --linkedin-export Complete_LinkedInDataExport.zip \
+  --linkedin-checklist mi-checklist.json --html
 
 # Visibilidad en IA
 node bin/auditor.js ia --marca "Tu Marca" --dominio tudominio.com \
-  --categoria "consultor SEO para despachos" --zona Barcelona \
-  --competidores "Competidor A,Competidor B" --historial-ia historial/ia.jsonl
+  --categoria "consultor SEO para despachos" --zona Barcelona --pais ES \
+  --competidores "Competidor A,Competidor B" --repeticiones 5 --historial-ia historial/ia.jsonl
 
 # Todo junto, definido en un archivo de proyecto
 node bin/auditor.js completa --proyecto ejemplos/proyecto.ejemplo.json
@@ -178,25 +200,41 @@ Web
 
 Marca y entidad
   --marca "<nombre>"     Nombre canónico de la marca o la persona
-  --alias "A,B"          Otras formas de escribirla
+  --alias "A,B"          Otras formas de escribirla (para detectar menciones)
   --perfiles "url,url"   Perfiles externos a verificar además de los del marcado
   --linkedin-url <url>   Tu perfil o página de empresa de LinkedIn
   --wikidata             Busca la marca en Wikidata      --sin-marca  Omite este módulo
 
-Visibilidad en IA
-  --ia                   Activa el módulo (consulta las API con tus claves; tiene coste)
-  --consultas <archivo>  Una consulta por línea  ·  o --categoria "…" [--zona "…"]
-  --competidores "A,B"   --proveedores "chatgpt,claude,perplexity,gemini"
-  --repeticiones <n>     --historial-ia <archivo>        --pais ES
+Visibilidad en IA (consulta las API con tus claves; tiene coste)
+  --ia                   Activa el módulo
+  --dominio <dominio>    La web de la marca, si no se audita a la vez
+  --consultas <archivo>  Una consulta por línea  ·  o --categoria "consultor SEO" [--zona "Sabadell"]
+  --pais ES --ciudad "Sabadell"   Desde dónde se pregunta (ChatGPT, Claude y Perplexity lo admiten)
+  --competidores "A,B"   Nombres a contar en las mismas respuestas
+  --proveedores "chatgpt,claude,perplexity,gemini"   (por defecto, los que tengan clave)
+  --repeticiones <n>     Veces que se repite cada consulta (1). Con pocas respuestas el margen es enorme
+  --historial-ia <f>     Guarda cada respuesta en cuanto llega (JSONL) y permite comparar entre meses
+
+Borradores (subcomando generar)
+  --tipo persona|organizacion|negocio   Tipo de marcado      --salida <archivo>
+
+Registros del servidor (subcomando logs, o "logs" en el proyecto)
+  --url <dominio>        Cruza las visitas con el sitemap para ver qué páginas no visita ningún bot
+  --verificar-ip         Comprueba que las visitas vienen de las IP publicadas por cada empresa (o DNS inverso)
 
 LinkedIn
-  --ssi "m,p,i,r[,sector,red]"   --linkedin-export <zip|carpeta>
-  --linkedin-checklist <json>    --historial-ssi <archivo>
+  --linkedin-export <zip|dir>    Exportación de datos de tu cuenta (se procesa en local; solo se muestran recuentos)
+  --linkedin-checklist <json>    Lo que no está en la exportación (ver ejemplos/linkedin-checklist.json)
+  --ssi "m,p,i,r[,sector,red]"   Las 4 puntuaciones de linkedin.com/sales/ssi (0–25), si tu cuenta aún las muestra
+  --historial-ssi <f>            Guarda cada medición del SSI para ver la evolución
 
 Informe
-  --html [archivo]  --md [archivo]  --json [archivo]
-  --autor "<nombre>"  --empresa "<texto>"  --detalle  --sin-color
-  --falla-en critico|alto|medio|bajo|nunca   (código de salida 1; por defecto alto)
+  --html [archivo]  --md [archivo]  --json [archivo]   (JSON a la salida estándar si no se indica archivo)
+  --autor "<nombre>"  --empresa "<texto>"   Firma y antetítulo del informe HTML
+  --comparar <json>  Compara con una auditoría anterior (su --json): resuelto, nuevo, mejor y peor
+  --detalle          Todos los casos en la terminal      --sin-color
+  --falla-en <nivel> critico | alto | medio | bajo | nunca (por defecto: alto)
+  --ayuda (--help, -h)   --version
 ```
 </details>
 
@@ -260,8 +298,8 @@ un JSON y versiona el historial. Ver [`ejemplos/proyecto.ejemplo.json`](ejemplos
 {
   "web":      { "url": "https://cliente.es", "sitio": true, "max": 200 },
   "marca":    { "nombre": "Cliente SL", "perfiles": ["https://www.linkedin.com/company/cliente/"], "wikidata": true },
-  "ia":       { "activar": true, "consultas": "consultas.txt", "competidores": ["Competidor A"], "historial": "historial/ia.jsonl" },
-  "linkedin": { "ssi": "18.5,12,15,20", "exportacion": "LinkedInDataExport.zip", "historial": "historial/ssi.jsonl" },
+  "ia":       { "activar": true, "consultas": "consultas.txt", "competidores": ["Competidor A"], "repeticiones": 5, "historial": "historial/ia.jsonl" },
+  "linkedin": { "exportacion": "LinkedInDataExport.zip", "checklist": "linkedin-checklist.json" },
   "informe":  { "html": "informes/cliente.html", "autor": "Tu nombre" }
 }
 ```
@@ -271,7 +309,8 @@ un JSON y versiona el historial. Ver [`ejemplos/proyecto.ejemplo.json`](ejemplos
 - **Terminal**: ordenado por gravedad y número de páginas afectadas; los casos idénticos se agrupan.
 - **HTML**: un único archivo autocontenido con resumen, estado por área, prioridades y todos los
   hallazgos con su explicación y solución. Incluye además:
-  - el SSI con su plan de acción y la tabla de visibilidad en IA;
+  - la visibilidad en IA con sus márgenes y las respuestas completas;
+  - la actividad de LinkedIn mes a mes;
   - los perfiles de la marca y la lista de verificación manual;
   - la metodología y los límites.
 
@@ -318,8 +357,7 @@ visibilidad), **medio**, **bajo** e **info** (contexto, sin acción).
 
 Ideas evaluadas tras revisar otros proyectos abiertos de GEO y SEO. Están ordenadas por valor.
 
-- **Mediciones de IA programadas** con varias muestras por consulta y votación por mayoría, para
-  separar tendencia de ruido. Opcionalmente, sentimiento de la mención con un modelo juez.
+- **Mediciones de IA programadas**. Opcionalmente, sentimiento de la mención con un modelo juez.
 - **Acción de GitHub** lista para usar en integración continua.
 - **Lista de rastreadores de IA** sincronizada con el registro abierto
   [ai.robots.txt](https://github.com/ai-robots-txt/ai.robots.txt).
@@ -440,8 +478,8 @@ src/completa.js         orquesta los cuatro módulos en un único resultado
 src/auditoria.js        auditoría web: selección de páginas, rastreo y análisis entre páginas
 src/checks/             comprobaciones de sitio y de página
 src/marca.js            marca y entidad
-src/ia.js               visibilidad en asistentes de IA
-src/linkedin.js         SSI, exportación de datos y lista de comprobación
+src/ia.js               visibilidad en IA: qué se mide y cómo · src/ia-proveedores.js  API de cada asistente
+src/linkedin.js         exportación de datos, lista de comprobación y SSI
 src/catalogo.js         texto de cada comprobación: área, por qué importa, cómo se arregla
 src/robots.js · src/jsonld.js · src/html.js · src/util/csv.js   intérpretes sin dependencias
 src/report/             terminal, HTML y Markdown
@@ -483,10 +521,10 @@ SEO, GEO (Generative Engine Optimization) and AEO (Answer Engine Optimization). 
 - **Web**: 100+ checks, with robots.txt parsed per RFC 9309 for 18 AI crawlers and real access
   tested against a Googlebot control to avoid false positives.
 - **Brand and entity**: naming consistency, entity markup, and external profiles.
-- **AI visibility**: brand mentions and citations in ChatGPT, Claude, Perplexity and Gemini via
-  their APIs.
-- **LinkedIn**: Social Selling Index study and analysis of the official data export, processed
-  locally.
+- **AI visibility**: how often ChatGPT, Claude, Perplexity and Gemini mention, read and cite you via
+  their APIs, with confidence intervals and competitor comparison.
+- **LinkedIn**: profile and month-by-month activity from the official data export, processed
+  locally, plus the Social Selling Index if your account still shows it.
 
 The output is a prioritized terminal, HTML, Markdown or JSON report. The interface and reports are
 in Spanish; contributions to translate them are welcome.

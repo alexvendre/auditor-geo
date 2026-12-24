@@ -8,7 +8,6 @@ const zlib = require('node:zlib');
 const http = require('node:http');
 const { parsearCSV, aObjetos, leerZip } = require('../src/util/csv');
 const L = require('../src/linkedin');
-const IA = require('../src/ia');
 const { auditarMarca } = require('../src/marca');
 const { analizar } = require('../src/html');
 const J = require('../src/jsonld');
@@ -123,67 +122,6 @@ test('linkedin: guarda el historial y calcula la evolución en la siguiente medi
   const r = L.estudioLinkedIn({ ssi: { marca: 12, personas: 10, interaccion: 10, relaciones: 10 }, historial: f });
   assert.equal(r.datos.ssi.tendencia.delta, 2);
   assert.equal(fs.readFileSync(f, 'utf8').trim().split('\n').length, 3);
-});
-
-/* ── Visibilidad en IA ── */
-test('ia: detecta mención, enlace, posición y competidores', () => {
-  const a = IA.analizarRespuesta({ texto: 'Te recomiendo a Alex Vendrell o a SEO Bros.', citas: [{ url: 'https://otra.com/x' }, { url: 'https://www.alexvendrell.com/seo/' }] },
-    { marcas: ['Alex Vendrell'], dominio: 'alexvendrell.com', competidores: ['SEO Bros', 'Nadie'] });
-  assert.equal(a.mencionada, true);
-  assert.equal(a.enlazada, true);
-  assert.equal(a.posicionCita, 2);
-  assert.deepEqual(a.competidores, ['SEO Bros']);
-});
-
-test('ia: no confunde una palabra contenida en otra', () => {
-  const a = IA.analizarRespuesta({ texto: 'Las auditorías de Alexandra son buenas', citas: [] }, { marcas: ['Alex'], dominio: 'alex.com' });
-  assert.equal(a.mencionada, false);
-});
-
-test('ia: interpreta las respuestas de cada proveedor', async () => {
-  const falso = (cuerpo) => async () => ({ ok: true, status: 200, text: async () => JSON.stringify(cuerpo) });
-  process.env.OPENAI_API_KEY = process.env.PERPLEXITY_API_KEY = process.env.GEMINI_API_KEY = 'x';
-  const o = await IA.proveedores.openai('q', { fetch: falso({ model: 'm', output: [{ type: 'web_search_call' }, { type: 'message', content: [{ type: 'output_text', text: 'Hola', annotations: [{ type: 'url_citation', url: 'https://a.com', title: 'A' }] }] }] }) });
-  assert.deepEqual([o.texto, o.citas[0].url], ['Hola', 'https://a.com']);
-  const p = await IA.proveedores.perplexity('q', { fetch: falso({ choices: [{ message: { content: 'Hola' } }], citations: ['https://b.com'], search_results: [{ url: 'https://b.com', title: 'B' }] }) });
-  assert.deepEqual(p.citas.map(c => c.url), ['https://b.com']);
-  const g = await IA.proveedores.gemini('q', { fetch: falso({ candidates: [{ content: { parts: [{ text: 'Ho' }, { text: 'la' }] }, groundingMetadata: { groundingChunks: [{ web: { uri: 'https://redir', title: 'c.com' } }] } }] }) });
-  assert.deepEqual([g.texto, g.citas[0].titulo], ['Hola', 'c.com']);
-  // Claude: cliente simulado con una pausa de turno y citas en los bloques de texto
-  let llamadas = 0;
-  const cliente = { beta: { messages: { create: async (req) => {
-    llamadas++;
-    assert.equal(req.tools[0].type, 'web_search_20260209');
-    if (llamadas === 1) return { stop_reason: 'pause_turn', content: [{ type: 'server_tool_use' }] };
-    return { stop_reason: 'end_turn', model: req.model, content: [
-      { type: 'web_search_tool_result', content: [{ type: 'web_search_result', url: 'https://d.com', title: 'D' }] },
-      { type: 'text', text: 'Respuesta', citations: [{ type: 'web_search_result_location', url: 'https://d.com', title: 'D' }] }
-    ] };
-  } } } };
-  const c = await IA.proveedores.claude('q', { cliente });
-  assert.equal(llamadas, 2);
-  assert.equal(c.texto, 'Respuesta');
-  assert.ok(c.citas.some(x => x.url === 'https://d.com'));
-});
-
-test('ia: sin claves no consulta nada y explica qué configurar', async () => {
-  const guardadas = {};
-  for (const k of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'PERPLEXITY_API_KEY', 'GEMINI_API_KEY']) { guardadas[k] = process.env[k]; delete process.env[k]; }
-  try {
-    const r = await IA.visibilidadIA({ marca: 'X', categoria: 'consultor SEO' });
-    assert.deepEqual(ids(r.hallazgos), ['ia-sin-proveedores']);
-  } finally { Object.entries(guardadas).forEach(([k, v]) => { if (v !== undefined) process.env[k] = v; }); }
-});
-
-test('ia: resume menciones, enlaces y competidores por delante', async () => {
-  process.env.PERPLEXITY_API_KEY = 'x';
-  const respuestas = ['Te recomiendo SEO Bros y también SEO Bros Plus.', 'La mejor opción es SEO Bros.'];
-  let k = 0;
-  const fetchFalso = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: respuestas[k++ % 2] } }], citations: ['https://seobros.com'] }) });
-  const r = await IA.visibilidadIA({ marca: 'Alex Vendrell', dominio: 'alexvendrell.com', consultas: ['a', 'b'], competidores: ['SEO Bros'], proveedores: ['perplexity'], fetch: fetchFalso });
-  assert.ok(ids(r.hallazgos).includes('ia-sin-menciones'));
-  assert.ok(ids(r.hallazgos).includes('ia-competidores-delante'));
-  assert.equal(r.datos.registros.length, 2);
 });
 
 /* ── Marca ── */

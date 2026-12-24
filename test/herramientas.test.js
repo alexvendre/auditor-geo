@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 const { comparar } = require('../src/comparar');
 const G = require('../src/generar');
 const { limpiarCache } = require('../src/http');
@@ -71,15 +73,16 @@ test('generar: JSON-LD con datos reales y huecos marcados, robots con la decisiÃ
   } finally { s.cerrar(); }
 });
 
-test('mcp: inicializa, lista herramientas y ejecuta una', async () => {
+test('mcp: inicializa, lista herramientas y ejecuta una', { timeout: 8000 }, async (t) => {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'bin', 'mcp.js')], { stdio: ['pipe', 'pipe', 'ignore'] });
+  t.after(() => p.kill());
   const respuestas = [];
   let buf = '';
   const listo = new Promise((ok) => p.stdout.on('data', (d) => {
     buf += d;
     buf.split('\n').slice(0, -1).forEach(l => respuestas.push(JSON.parse(l)));
     buf = buf.split('\n').pop();
-    if (respuestas.length >= 4) ok();
+    if (respuestas.length >= 6) ok();
   }));
   const msg = (m) => p.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
   msg({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
@@ -87,11 +90,19 @@ test('mcp: inicializa, lista herramientas y ejecuta una', async () => {
   msg({ id: 2, method: 'tools/list' });
   msg({ id: 3, method: 'tools/call', params: { name: 'estudio_linkedin_ssi', arguments: { marca: 20, personas: 8, interaccion: 12, relaciones: 22 } } });
   msg({ id: 4, method: 'metodo/inexistente' });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-'));
+  fs.writeFileSync(path.join(dir, 'Connections.csv'), 'First Name,Last Name,URL,Connected On\nAna,Pi,u,01 Dec 2026\n');
+  msg({ id: 5, method: 'tools/call', params: { name: 'estudio_linkedin_ssi', arguments: { exportacion: dir } } });
+  msg({ id: 6, method: 'tools/call', params: { name: 'estudio_linkedin_ssi', arguments: {} } });
   await listo;
-  p.kill();
   const por = Object.fromEntries(respuestas.map(r => [r.id, r]));
   assert.equal(por[1].result.serverInfo.name, 'auditor-geo');
   assert.ok(por[2].result.tools.some(t => t.name === 'auditar_web'));
   assert.match(por[3].result.content[0].text, /Social Selling Index/);
   assert.equal(por[4].error.code, -32601);
+  assert.match(por[5].result.content[0].text, /\| Contactos nuevos \|/, 'sin SSI, con la exportaciÃ³n');
+  assert.ok(!por[5].result.content[0].text.includes('Ana'));
+  assert.equal(por[6].result.isError, true);
+  const ia = por[2].result.tools.find(t => t.name === 'visibilidad_ia').inputSchema.properties;
+  assert.ok(ia.repeticiones && ia.pais && ia.ciudad);
 });

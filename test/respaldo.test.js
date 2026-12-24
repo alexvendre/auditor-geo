@@ -113,3 +113,13 @@ test('texto: el ancho estimado coincide con Arial', () => {
   assert.ok(Math.abs(anchoPx('Auditoría SEO, GEO y AEO para despachos', 20) - ANCHO_CHROMIUM) < 2);
 });
 const ANCHO_CHROMIUM = 394.64;
+
+test('catálogo: todo aviso que emite el código tiene su ficha, y no sobra ninguna', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const raiz = path.join(__dirname, '..', 'src');
+  const codigo = fs.readdirSync(raiz, { recursive: true }).filter(f => /\.js$/.test(f) && !/^(catalogo|respaldo)\.js$/.test(f)).map(f => fs.readFileSync(path.join(raiz, f), 'utf8')).join('\n');
+  const emitidos = new Set([...codigo.matchAll(/\bh\(\s*'([a-z0-9-]+)'/g)].map(m => m[1]));
+  assert.ok(emitidos.size > 150, `solo se han localizado ${emitidos.size}`);
+  assert.deepEqual([...emitidos].filter(id => !CATALOGO[id]).sort(), [], 'avisos sin ficha');
+  assert.deepEqual(Object.keys(CATALOGO).filter(id => !codigo.includes(`'${id}'`)).sort(), [], 'fichas que nadie usa');
+});

@@ -6,11 +6,14 @@
  * lectura de perfiles (sus condiciones prohíben el scraping). Por eso este módulo
  * trabaja con datos que el propio usuario obtiene de forma legítima:
  *
- *  1. Las cuatro puntuaciones del SSI, copiadas de https://www.linkedin.com/sales/ssi
- *  2. La exportación de datos de su cuenta (Ajustes → Privacidad de datos →
+ *  1. La exportación de datos de su cuenta (Ajustes → Privacidad de datos →
  *     Obtener una copia de tus datos), en ZIP o carpeta. Se procesa en local y en
  *     el informe solo aparecen recuentos: nunca nombres, correos ni mensajes.
- *  3. Una lista de comprobación de lo que no está en la exportación (foto, banner…).
+ *  2. Una lista de comprobación de lo que no está en la exportación (foto, banner…).
+ *  3. Las cuatro puntuaciones del SSI, si su cuenta aún las muestra en
+ *     https://www.linkedin.com/sales/ssi. LinkedIn ya no lo recomienda como medida
+ *     y desde 2026 varias guías indican que solo lo ven las cuentas con Sales
+ *     Navigator: por eso el estudio no depende de él.
  */
 
 const fs = require('fs');
@@ -128,6 +131,36 @@ const buscar = (archivos, nombre) => {
 const fecha = (s) => { if (!s) return null; const d = new Date(s.replace(/ UTC$/, 'Z')); return isNaN(d) ? null : d; };
 const enUltimos = (lista, campo, dias, ahora) => lista.filter(x => { const d = fecha(x[campo]); return d && ahora - d <= dias * 864e5; }).length;
 
+const RECIENTES = 6;
+const mesDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/** Actividad de los últimos seis meses naturales, agrupada por los cuatro pilares del SSI. El último mes va por la mitad. */
+function actividadMensual(archivos, ahora) {
+  const hoy = new Date(ahora);
+  const meses = Array.from({ length: RECIENTES }, (_, i) => mesDe(new Date(hoy.getFullYear(), hoy.getMonth() - RECIENTES + 1 + i, 1)));
+  const series = [];
+  const serie = (nombre, pilar, archivo, claves, filtro = () => true) => {
+    const texto = buscar(archivos, archivo);
+    if (!texto) return;
+    const filas = aObjetos(texto, claves).filter(filtro);
+    const columna = Object.keys(filas[0] || {}).find(k => /^date$|^time$|sent at|connected on/i.test(k));
+    const cuenta = Object.fromEntries(meses.map(m => [m, 0]));
+    filas.forEach(f => { const d = fecha(f[columna]); if (d && mesDe(d) in cuenta) cuenta[mesDe(d)]++; });
+    series.push({ nombre, pilar, valores: meses.map(m => cuenta[m]) });
+  };
+  serie('Publicaciones', 'Marca profesional', 'Shares.csv', ['Date', 'ShareLink', 'ShareCommentary']);
+  serie('Búsquedas', 'Encontrar personas', 'SearchQueries.csv', ['Time', 'Search Query']);
+  serie('Comentarios', 'Interactuar', 'Comments.csv', ['Date', 'Link', 'Message']);
+  serie('Reacciones', 'Interactuar', 'Reactions.csv', ['Date', 'Type', 'Link']);
+  serie('Contactos nuevos', 'Relaciones', 'Connections.csv', ['First Name', 'Last Name', 'Connected On']);
+  serie('Invitaciones enviadas', 'Relaciones', 'Invitations.csv', ['From', 'To', 'Direction'], esSaliente);
+  return series.length ? { meses, series } : null;
+}
+const esSaliente = (x) => /outgoing|enviad/i.test(x.Direction || '');
+
+/** LinkedIn manda primero los datos del perfil y, hasta 48 horas después, los de actividad. */
+const SEGUNDA_ENTREGA = ['Shares.csv', 'Comments.csv', 'Reactions.csv', 'Connections.csv'];
+
 function analizarExportacion(archivos, ahora = Date.now()) {
   const hallazgos = [];
   const h = (id, severidad, detalle = '') => hallazgos.push({ id, severidad, detalle, url: 'LinkedIn · perfil' });
@@ -148,6 +181,7 @@ function analizarExportacion(archivos, ahora = Date.now()) {
     else h('li-extracto-ok', 'ok', `${extracto.length} caracteres`);
     if (!p.Websites) h('li-sin-web', 'bajo');
   } else h('li-export-incompleta', 'info', 'Falta Profile.csv');
+  if (perfil && SEGUNDA_ENTREGA.every(n => !buscar(archivos, n))) h('li-export-incompleta', 'info', `Faltan ${SEGUNDA_ENTREGA.join(', ')}: LinkedIn los manda en una segunda entrega, hasta 48 horas después. Sin ellos no se puede medir la actividad.`);
 
   // Experiencia
   const pos = buscar(archivos, 'Positions.csv');
@@ -171,8 +205,9 @@ function analizarExportacion(archivos, ahora = Date.now()) {
   // Recomendaciones
   const rec = buscar(archivos, 'Recommendations_Received.csv');
   const recs = rec ? aObjetos(rec, ['First Name', 'Text', 'Status']).filter(x => !x.Status || /visible/i.test(x.Status)) : [];
-  datos.recomendaciones = recs.length;
-  if (recs.length === 0) h('li-recomendaciones', 'medio', 'Ninguna recomendación visible');
+  datos.recomendaciones = rec || perfil ? recs.length : null;
+  if (!rec && !perfil) { /* no se ha exportado el perfil: no se sabe */ }
+  else if (recs.length === 0) h('li-recomendaciones', 'medio', 'Ninguna recomendación visible');
   else if (recs.length < 3) h('li-recomendaciones', 'bajo', `${recs.length} recomendación(es) visible(s)`);
   else h('li-recomendaciones-ok', 'ok', `${recs.length} recomendaciones visibles`);
 
@@ -206,11 +241,12 @@ function analizarExportacion(archivos, ahora = Date.now()) {
   // Invitaciones enviadas: ¿personalizadas?
   const inv = buscar(archivos, 'Invitations.csv');
   if (inv) {
-    const salientes = aObjetos(inv, ['From', 'To', 'Direction']).filter(x => /outgoing|enviad/i.test(x.Direction || ''));
+    const salientes = aObjetos(inv, ['From', 'To', 'Direction']).filter(esSaliente);
     const conMensaje = salientes.filter(x => (x.Message || '').trim()).length;
     datos.invitaciones = { enviadas: salientes.length, personalizadas: conMensaje };
     if (salientes.length >= 10 && conMensaje / salientes.length < 0.5) h('li-invitaciones-genericas', 'bajo', `${conMensaje} de ${salientes.length} invitaciones enviadas llevan mensaje`);
   }
+  datos.actividadMensual = actividadMensual(archivos, ahora);
   return { hallazgos, datos };
 }
 
@@ -222,7 +258,7 @@ const CHECKLIST = {
   destacados: 'Sección «Destacado» con caso, web o contenido',
   paginaServicios: 'Página de servicios activada',
   botonPersonalizado: 'Botón personalizado o enlace a la web en la cabecera',
-  modoCreadorTemas: 'Temas de los que hablas definidos',
+  perfilVerificado: 'Identidad verificada (insignia de verificación junto al nombre)',
   idiomaSecundario: 'Perfil en un segundo idioma (si trabajas con clientes en otro idioma)',
   enlaceWebEnContacto: 'Web en la información de contacto',
   coherenciaConWeb: 'Titular y extracto coherentes con la web (mismo cargo y propuesta)'

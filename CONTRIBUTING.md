@@ -15,7 +15,9 @@ Gracias por querer mejorar auditor-geo. Antes de empezar, conviene conocer las t
 ## Añadir una comprobación
 
 1. **Catálogo** (`src/catalogo.js`): añade una entrada con `area`, `titulo`, `porque` (por qué
-   importa, con fuente si existe) y `arreglo` (cómo se arregla, en concreto).
+   importa) y `arreglo` (cómo se arregla, en concreto). En `src/respaldo.js`, di en qué se apoya:
+   un hecho comprobado, una norma, documentación oficial, un estudio, una práctica o un criterio
+   propio. Una práctica no pasa de «medio» y un criterio propio no pasa de «bajo».
 2. **Emisión**: en el módulo que corresponda (`src/checks/pagina.js`, `src/checks/sitio.js`,
    `src/marca.js`, `src/ia.js`, `src/linkedin.js`), emite el hallazgo con su severidad:
 

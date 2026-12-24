@@ -1,4 +1,5 @@
 'use strict';
+const { rango, n100 } = require('./ia');
 const { NOMBRE_SEV } = require('../informe');
 const { alcance, titulo } = require('./terminal');
 
@@ -31,15 +32,29 @@ function markdown(inf) {
     L.push('', '### Plan de acción', '');
     x.plan.forEach(pl => { L.push(`**${pl.pilar}** (${pl.valor}/25)`, ''); pl.acciones.forEach(a => L.push(`- ${a}`)); L.push(''); });
   }
+  const am = inf.linkedin && inf.linkedin.exportacion && inf.linkedin.exportacion.actividadMensual;
+  if (am) {
+    L.push('## LinkedIn · actividad mes a mes', '', `| Actividad | Pilar | ${am.meses.join(' | ')} |`, `|---|---|${'---|'.repeat(am.meses.length)}`);
+    am.series.forEach(x => L.push(`| ${x.nombre} | ${x.pilar} | ${x.valores.join(' | ')} |`));
+    L.push('', 'El último mes está sin terminar. Datos de la exportación oficial de la cuenta: solo recuentos.', '');
+  }
   if (inf.registros) {
     const rg = inf.registros;
     L.push('## Rastreo real · registros del servidor', '', `${rg.validas} peticiones${rg.dias ? ` en ${rg.dias} días` : ''}.`, '', '| Agente | Visitas | Páginas | Con error | Última |', '|---|---|---|---|---|');
     rg.bots.forEach(b => L.push(`| ${b.token} | ${b.visitas} | ${b.paginas} | ${(b.estados['4xx'] || 0) + (b.estados['5xx'] || 0)} | ${(b.ultima || '').slice(0, 10)} |`));
     L.push('');
   }
-  if (inf.ia && inf.ia.proveedores && inf.ia.proveedores.length) {
-    L.push('## Visibilidad en asistentes de IA', '', '| Asistente | Respuestas | Menciones | Con enlace |', '|---|---|---|---|');
-    inf.ia.proveedores.forEach(p => L.push(`| ${p.proveedor} | ${p.respuestas} | ${p.menciones} | ${p.enlaces} |`));
+  const ia = inf.ia;
+  if (ia && ia.proveedores && ia.proveedores.length) {
+    L.push('## Visibilidad en asistentes de IA', '');
+    if (ia.frecuencias.length) {
+      L.push('| Nombre | Respuestas | Frecuencia | Margen (95 %) |', '|---|---|---|---|');
+      ia.frecuencias.forEach(f => L.push(`| ${f.nombre}${f.propia ? ' (tu marca)' : ''} | ${f.k} de ${f.n} | ${n100(f.p)} % | ${rango(f)} |`));
+      L.push('', '| Asistente | Te nombra | Lee tu web | La cita |', '|---|---|---|---|');
+      ia.proveedores.filter(p => p.n).forEach(p => L.push(`| ${p.proveedor} | ${p.menciones.k} de ${p.n} | ${p.leidas.k} de ${p.n} | ${p.citas.k} de ${p.n} |`));
+      L.push('');
+    }
+    ia.proveedores.filter(p => p.marca.n).forEach(p => L.push(`- ${p.proveedor}, al preguntar por la marca: cita la web en ${p.marca.citas} de ${p.marca.n} respuestas.`));
     L.push('');
   }
   const problemas = inf.grupos.filter(g => !['ok', 'info'].includes(g.severidad));
@@ -61,7 +76,7 @@ function markdown(inf) {
   if (info.length) { L.push('## Para tener en cuenta', ''); info.forEach(g => L.push(`- **${g.titulo}**${g.casos[0].detalle ? ` — ${g.casos[0].detalle}` : ''}`)); L.push(''); }
   const oks = inf.grupos.filter(g => g.severidad === 'ok');
   if (oks.length) { L.push('## Lo que está bien', ''); oks.forEach(g => L.push(`- ${g.titulo}${g.casos.length > 1 ? ` (${g.casos.length} páginas)` : g.casos[0].detalle ? ` — ${g.casos[0].detalle}` : ''}`)); L.push(''); }
-  L.push('---', '', `Generado con auditor-geo ${m.version}. No consulta a los asistentes de IA ni sustituye a Search Console; las comprobaciones de contenido son heurísticas.`);
+  L.push('---', '', `Generado con auditor-geo ${m.version}. ${ia ? 'La visibilidad en IA es una muestra de las API con fecha, no lo que verá cada usuario. ' : 'No consulta a los asistentes de IA. '}No sustituye a Search Console; las comprobaciones de contenido son heurísticas.`);
   return L.join('\n');
 }
 

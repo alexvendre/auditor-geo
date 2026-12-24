@@ -24,13 +24,16 @@
     "consultas": "consultas.ejemplo.txt",
     "competidores": ["Competidor A", "Competidor B"],
     "proveedores": [],
-    "repeticiones": 1,
+    "repeticiones": 5,
     "pais": "ES",
+    "ciudad": null,
     "historial": "../historial/ia.jsonl"
   },
 
   "linkedin": {
-    "ssi": { "marca": 18.5, "personas": 12, "interaccion": 15, "relaciones": 20, "sector": 8, "red": 12 },
+    "_ssi": "Solo si tu cuenta aún lo muestra en linkedin.com/sales/ssi: \"18.5,12,15,20,8,12\" (cuatro pilares y, opcional, tu top % en sector y en red).",
+    "ssi": null,
+    "_exportacion": "El ZIP de Ajustes > Privacidad de datos > Obtener una copia de tus datos. Espera a la segunda entrega (hasta 48 horas), que es la que trae la actividad.",
     "exportacion": null,
     "checklist": "linkedin-checklist.json",
     "historial": "../historial/ssi.jsonl",

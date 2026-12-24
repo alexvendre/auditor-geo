@@ -14,6 +14,7 @@ const { html } = require('../src/report/html');
 const { markdown } = require('../src/report/markdown');
 const { parsearSSI } = require('../src/linkedin');
 const { comparar, cargarAnterior } = require('../src/comparar');
+const { leerOpciones } = require('../src/opciones');
 
 const AYUDA = `
 auditor-geo — Auditoría SEO, GEO y AEO de webs y marcas
@@ -21,7 +22,7 @@ auditor-geo — Auditoría SEO, GEO y AEO de webs y marcas
 Uso
   auditor-geo <url> [opciones]                    Web + marca (una página o, con --sitio, el sitio entero)
   auditor-geo completa --proyecto proyecto.json   Todo lo que defina el proyecto en un único informe
-  auditor-geo linkedin --ssi 18,12,15,20 [...]    Estudio de LinkedIn (SSI, perfil y actividad)
+  auditor-geo linkedin --linkedin-export <zip>    Estudio de LinkedIn (perfil, actividad y, si lo tienes, SSI)
   auditor-geo ia --marca "Nombre" [...]           Visibilidad en ChatGPT, Claude, Perplexity y Gemini
   auditor-geo generar <llms|robots|schema> <url>  Borrador del arreglo (llms.txt, bloque de robots.txt, JSON-LD)
   auditor-geo logs <access.log ...> [--url d]     Qué bots (de IA y buscadores) visitan la web de verdad
@@ -42,21 +43,26 @@ Marca y entidad
 
 Visibilidad en IA (consulta las API con tus claves; tiene coste)
   --ia                   Activa el módulo
+  --dominio <dominio>    La web de la marca, si no se audita a la vez
   --consultas <archivo>  Una consulta por línea  ·  o --categoria "consultor SEO" [--zona "Sabadell"]
+  --pais ES --ciudad "Sabadell"   Desde dónde se pregunta (ChatGPT, Claude y Perplexity lo admiten)
   --competidores "A,B"   Nombres a contar en las mismas respuestas
   --proveedores "chatgpt,claude,perplexity,gemini"   (por defecto, los que tengan clave)
-  --repeticiones <n>     Veces que se repite cada consulta (1)
-  --historial-ia <f>     Acumula los resultados en un JSONL para comparar entre meses
+  --repeticiones <n>     Veces que se repite cada consulta (1). Con pocas respuestas el margen es enorme
+  --historial-ia <f>     Guarda cada respuesta en cuanto llega (JSONL) y permite comparar entre meses
+
+Borradores (subcomando generar)
+  --tipo persona|organizacion|negocio   Tipo de marcado      --salida <archivo>
 
 Registros del servidor (subcomando logs, o "logs" en el proyecto)
   --url <dominio>        Cruza las visitas con el sitemap para ver qué páginas no visita ningún bot
   --verificar-ip         Comprueba que las visitas vienen de las IP publicadas por cada empresa (o DNS inverso)
 
 LinkedIn
-  --ssi "m,p,i,r[,sector,red]"   Las 4 puntuaciones de linkedin.com/sales/ssi (0–25) y, opcional, tu top % en sector y red
   --linkedin-export <zip|dir>    Exportación de datos de tu cuenta (se procesa en local; solo se muestran recuentos)
   --linkedin-checklist <json>    Lo que no está en la exportación (ver ejemplos/linkedin-checklist.json)
-  --historial-ssi <f>            Guarda cada medición para ver la evolución
+  --ssi "m,p,i,r[,sector,red]"   Las 4 puntuaciones de linkedin.com/sales/ssi (0–25), si tu cuenta aún las muestra
+  --historial-ssi <f>            Guarda cada medición del SSI para ver la evolución
 
 Informe
   --html [archivo]  --md [archivo]  --json [archivo]   (JSON a la salida estándar si no se indica archivo)
@@ -64,35 +70,14 @@ Informe
   --comparar <json>  Compara con una auditoría anterior (su --json): resuelto, nuevo, mejor y peor
   --detalle          Todos los casos en la terminal      --sin-color
   --falla-en <nivel> critico | alto | medio | bajo | nunca (por defecto: alto)
+  --ayuda (--help, -h)   --version
 
 Ejemplos
   auditor-geo alexvendrell.com --sitio --html --autor "Alex Vendrell Torres"
-  auditor-geo linkedin --ssi 18.5,12,15,20,8,12 --linkedin-export Basic_LinkedInDataExport.zip --html
-  auditor-geo ia --marca "Alex Vendrell" --dominio alexvendrell.com --categoria "consultor SEO para asesorías" --zona Barcelona --ia
+  auditor-geo linkedin --linkedin-export Complete_LinkedInDataExport.zip --linkedin-checklist mi-lista.json --html
+  auditor-geo ia --marca "Alex Vendrell" --dominio alexvendrell.com --categoria "consultor SEO para asesorías" --zona Barcelona --pais ES
   auditor-geo completa --proyecto ejemplos/proyecto.ejemplo.json
 `;
-
-function leerArgs(argv) {
-  const op = { _: [] };
-  const conValor = new Set(['max', 'concurrencia', 'config', 'autor', 'empresa', 'falla-en', 'proyecto', 'marca', 'alias', 'perfiles', 'linkedin-url',
-    'consultas', 'categoria', 'zona', 'competidores', 'proveedores', 'repeticiones', 'historial-ia', 'dominio', 'pais',
-    'ssi', 'linkedin-export', 'linkedin-checklist', 'historial-ssi', 'comparar', 'salida', 'tipo', 'url']);
-  const valorOpcional = { html: /\.html?$/i, md: /\.(md|markdown)$/i, json: /\.json$/i };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (!a.startsWith('--')) { op._.push(a); continue; }
-    const [nombre, igual] = a.slice(2).split(/=(.*)/s);
-    if (igual !== undefined) { op[nombre] = igual; continue; }
-    if (conValor.has(nombre)) { op[nombre] = argv[++i]; continue; }
-    if (valorOpcional[nombre]) {
-      const sig = argv[i + 1];
-      if (sig && !sig.startsWith('--') && valorOpcional[nombre].test(sig)) { op[nombre] = sig; i++; } else op[nombre] = true;
-      continue;
-    }
-    op[nombre] = true;
-  }
-  return op;
-}
 
 const lista = (s) => s ? String(s).split(',').map(x => x.trim()).filter(Boolean) : [];
 
@@ -112,7 +97,7 @@ function proyectoDesdeArgs(op, modo) {
   p.marca = op['sin-marca'] ? false : { nombre: op.marca, alias: lista(op.alias), perfiles: lista(op.perfiles), linkedin: op['linkedin-url'], wikidata: !!op.wikidata };
   if (op.ia || modo === 'ia') {
     p.ia = {
-      activar: !!op.ia || modo === 'ia', marca: op.marca, alias: lista(op.alias), dominio: op.dominio, categoria: op.categoria, zona: op.zona, pais: op.pais,
+      activar: !!op.ia || modo === 'ia', marca: op.marca, alias: lista(op.alias), dominio: op.dominio, categoria: op.categoria, zona: op.zona, pais: op.pais, ciudad: op.ciudad,
       consultas: op.consultas ? fs.readFileSync(op.consultas, 'utf8').split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('#')) : [],
       competidores: lista(op.competidores), proveedores: lista(op.proveedores), repeticiones: op.repeticiones ? Number(op.repeticiones) : 1, historial: op['historial-ia']
     };
@@ -160,13 +145,18 @@ async function generar(op) {
 }
 
 (async () => {
-  const op = leerArgs(process.argv.slice(2));
+  const mal = (mensaje) => { console.error(`${mensaje}\nVer las opciones: auditor-geo --ayuda`); process.exit(2); };
+  let op;
+  try { op = leerOpciones(process.argv.slice(2)); } catch (e) { mal(e.message); }
+  if (op.version) { console.log(require('../package.json').version); return; }
   const sub = ['completa', 'linkedin', 'ia', 'generar', 'logs'].includes(op._[0]) ? op._.shift() : 'web';
   if (sub === 'generar') return generar(op);
   if (op.help || op.ayuda || (sub === 'web' && !op._.length) || (sub === 'completa' && !op.proyecto)) {
     console.log(AYUDA);
     process.exit(op.help || op.ayuda ? 0 : 1);
   }
+  const sobran = op._.slice(sub === 'web' ? 1 : 0);
+  if (sobran.length && sub !== 'logs') mal(sub === 'web' ? `Solo se audita una web cada vez: sobra ${sobran.join(' ')}` : `«${sobran.join(' ')}» sobra en auditor-geo ${sub}`);
 
   let proyecto;
   try {

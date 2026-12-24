@@ -17,6 +17,7 @@
     "auditor-geo-mcp": "bin/mcp.js",
     "auditor-web": "auditor-web.js"
   },
+  "files": ["bin", "src", "ejemplos", "auditor-geo.js", "auditor-web.js", "README-auditor-web.md", "CHANGELOG.md"],
   "scripts": {
     "test": "node --test",
     "auditar": "node bin/auditor.js"

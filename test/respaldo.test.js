@@ -123,3 +123,11 @@ test('catálogo: todo aviso que emite el código tiene su ficha, y no sobra ning
   assert.deepEqual([...emitidos].filter(id => !CATALOGO[id]).sort(), [], 'avisos sin ficha');
   assert.deepEqual(Object.keys(CATALOGO).filter(id => !codigo.includes(`'${id}'`)).sort(), [], 'fichas que nadie usa');
 });
+
+test('respaldo: docs/comprobaciones.md está al día con el código', () => {
+  const { documento } = require('../scripts/comprobaciones');
+  const archivo = require('node:path').join(__dirname, '..', 'docs', 'comprobaciones.md');
+  const texto = documento();
+  for (const id of R().identificadores()) assert.ok(texto.includes('`' + id + '`'), id);
+  assert.equal(require('node:fs').readFileSync(archivo, 'utf8'), texto, 'actualízalo con: node scripts/comprobaciones.js');
+});

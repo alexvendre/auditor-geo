@@ -25,6 +25,8 @@ repositorio y se usan igual que en la 1.0.0.
 - Servidor MCP (`bin/mcp.js`) para usarlo desde Claude u otros asistentes.
 - Panel local (`auditor-geo panel`): la auditoría desde el navegador, sin terminal. Enseña en directo lo
   que va haciendo y, si repites una web, qué se ha resuelto. Solo escucha en tu ordenador.
+- Acción de GitHub (`action.yml`) para auditar la web en cada despliegue.
+- [Lista de las 190 comprobaciones](docs/comprobaciones.md) con la fuente en que se apoya cada una.
 
 **Se corrige en los dos originales**
 - `auditor-geo.js` decía «robots.txt permite a los rastreadores de IA» con la web cerrada a todos

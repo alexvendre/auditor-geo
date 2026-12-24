@@ -18,6 +18,7 @@ Gracias por querer mejorar auditor-geo. Antes de empezar, conviene conocer las t
    importa) y `arreglo` (cómo se arregla, en concreto). En `src/respaldo.js`, di en qué se apoya:
    un hecho comprobado, una norma, documentación oficial, un estudio, una práctica o un criterio
    propio. Una práctica no pasa de «medio» y un criterio propio no pasa de «bajo».
+   Después actualiza la lista pública con `node scripts/comprobaciones.js`.
 2. **Emisión**: en el módulo que corresponda (`src/checks/pagina.js`, `src/checks/sitio.js`,
    `src/marca.js`, `src/ia.js`, `src/linkedin.js`), emite el hallazgo con su severidad:
 

@@ -17,7 +17,7 @@ const { html } = require('./report/html');
 const { markdown } = require('./report/markdown');
 const { comparar } = require('./comparar');
 const { BOTS_IA } = require('./robots');
-const { CATALOGO } = require('./catalogo');
+const { identificadores } = require('./respaldo');
 const { version } = require('../package.json');
 
 const azar = () => randomBytes(18).toString('base64url');
@@ -60,7 +60,7 @@ function resultado(inf, informe) {
 function crearPanel({ puerto = 7357 } = {}) {
   const sinComprobar = BOTS_IA.filter(b => b.tipo !== 'token').map(b => ({ nombre: b.token, empresa: b.empresa, tipo: b.tipo }));
   const pagina = fs.readFileSync(path.join(__dirname, 'panel.html'), 'utf8')
-    .replaceAll('__VERSION__', version).replace('__BOTS__', JSON.stringify(sinComprobar)).replace('__IDS__', JSON.stringify(Object.keys(CATALOGO)));
+    .replaceAll('__VERSION__', version).replace('__BOTS__', JSON.stringify(sinComprobar)).replace('__IDS__', JSON.stringify(identificadores()));
   const token = azar();
   const informes = new Map(), anteriores = new Map();
   let ocupado = false, propios = [];

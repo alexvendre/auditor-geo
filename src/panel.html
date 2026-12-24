@@ -262,6 +262,9 @@ $('f').addEventListener('submit', async (ev) => {
       const p = /^(\d+)\/(\d+) (\S+)$/.exec(m.x), b = /^([\w-]+): (\d{3}|sin respuesta)$/.exec(m.x);
       if (p) { barra.max = p[2]; barra.value = p[1]; }
       else barra.removeAttribute('value');
+      // Con un 200 entra; con otra cosa no se concluye nada hasta comparar con Googlebot, al final
+      const e = b && ecos.find(e => e.nombre === b[1]);
+      if (e) { e.entra = b[2] === '200' || null; e.luz = 1; }
       return linea(p ? `[${p[1]}/${p[2]}] ${p[3]}` : b ? `  ${b[1]} → ${b[2]}` : m.x, p || b ? 'pag' : '');
     }
     acabado = true;

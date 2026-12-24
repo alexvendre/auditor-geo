@@ -265,3 +265,26 @@ test('acceso: un 429 solo para los bots de IA sí es un bloqueo', async () => {
   });
   try { assert.equal(de(await auditar(s.url), 'ia-acceso-bloqueado')[0]?.severidad, 'alto'); } finally { s.cerrar(); }
 });
+
+test('paginación: ?page=2 tampoco es contenido escaso ni title corto', async () => {
+  const s = await servidor(() => ({ body: '<!doctype html><html lang="es"><head><title>Blog</title></head><body><main><h1>Blog</h1><p>Listado.</p></main></body></html>' }));
+  try {
+    const escaso = (r) => ids(r).filter(i => ['title-corto', 'contenido-escaso', 'pocas-palabras', 'contenido-corto'].includes(i));
+    assert.deepEqual(escaso(await auditar(s.url + '/blog/?page=2', { bots: false })), []);
+    limpiarCache();
+    assert.ok(escaso(await auditar(s.url + '/servicio/', { bots: false })).length, 'una página normal sí');
+  } finally { s.cerrar(); }
+});
+
+/* ── Enlaces internos ── */
+test('enlaces: utm_ en un enlace interno se avisa; en uno que sale de la web, no', async () => {
+  const s = await servidor((req, base) => req.url === '/' ? { body: doc(`<main><h1>Inicio</h1><p>${parrafo}</p>
+    <a href="${base}/contacto/?utm_source=banner&utm_medium=web">Contacto</a>
+    <a href="https://otra.example/?utm_source=miweb">Otra</a></main>`) } : { body: doc('<main><h1>Contacto</h1></main>') });
+  try {
+    const r = await auditar(s.url, { bots: false });
+    assert.equal(de(r, 'enlaces-internos-utm').length, 1);
+    assert.match(de(r, 'enlaces-internos-utm')[0].detalle, /^1: .*contacto/);
+    assert.ok(!de(r, 'enlaces-internos-utm')[0].detalle.includes('otra.example'));
+  } finally { s.cerrar(); }
+});

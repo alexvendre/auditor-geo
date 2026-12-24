@@ -8,7 +8,7 @@
 const J = require('../jsonld');
 const D = require('../directivas');
 const { texto, contarPalabras, bloques } = require('../html');
-const { anchoPx, loQueNoCabe, esPregunta, esRutaLegal, tieneContacto, textoRoto } = require('../util/texto');
+const { anchoPx, loQueNoCabe, esPregunta, esRutaLegal, esPaginacion, tieneContacto, textoRoto } = require('../util/texto');
 
 const SEPARADORES_TITLE = /\s[|–—·•:»\-]\s(?!.*\s[|–—·•:»\-]\s)/;
 const RE_RESPUESTA = /\b(es|son|eres|soy|somos|era|consist\w+|signific\w+|se trata|sirve\w*|permit\w+|ayud\w+|cuesta\w*|vale|dura|tarda\w*|depende|s[ií]\b|no\b|és|són|serveix|is|are|means|costs?|takes|helps?)\b/i;
@@ -24,7 +24,7 @@ function tipoPagina(ctx) {
   // og:type no sirve: Yoast y otros plugins ponen «article» en todas las páginas interiores.
   const ruta = new URL(url).pathname;
   const esArticulo = nodosLD.some(n => J.esTipo(n, J.TIPOS_ARTICULO)) || /\/(19|20)\d{2}\/\d{2}\//.test(ruta);
-  const esArchivo = /\/(page|pagina)\/\d+\/?$|\/(category|categoria|tag|etiqueta|author|autor)\//i.test(ruta) || nodosLD.some(n => J.esTipo(n, ['CollectionPage', 'ProfilePage']));
+  const esArchivo = esPaginacion(url) || /\/(category|categoria|tag|etiqueta|author|autor)\//i.test(ruta) || nodosLD.some(n => J.esTipo(n, ['CollectionPage', 'ProfilePage']));
   const esPortada = new URL(url).pathname.replace(/\/+$/, '') === '';
   const h1 = doc.h1[0] ? doc.h1[0].texto : '';
   const esInformativa = esArticulo || esPregunta(h1, doc.lang) || /\b(gu[ií]a|qu[eé] es|c[oó]mo|tutorial|preguntas frecuentes|faq)\b/i.test(h1 + ' ' + (doc.title || ''));
@@ -148,6 +148,8 @@ function onpage(ctx) {
   const host = new URL(ctx.url).host;
   // Los enlaces con parámetros (?share=, ?replytocom=…) son botones de la plataforma, no páginas
   const internosNofollow = doc.anclas.filter(a => a.abs && new URL(a.abs).host === host && !new URL(a.abs).search && /\bnofollow\b/.test(a.rel));
+  const internosUTM = [...new Set(doc.anclas.filter(a => a.abs && new URL(a.abs).host === host && /[?&]utm_/i.test(a.abs)).map(a => a.abs))];
+  if (internosUTM.length) h('enlaces-internos-utm', 'bajo', `${internosUTM.length}: ${internosUTM.slice(0, 3).join(', ')}`);
   if (internosNofollow.length) h('enlaces-internos-nofollow', 'bajo', `${internosNofollow.length}: ${[...new Set(internosNofollow.map(a => a.abs))].slice(0, 3).join(', ')}`);
 
   // Imágenes

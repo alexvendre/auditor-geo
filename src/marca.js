@@ -35,9 +35,11 @@ const plataforma = (u) => PLATAFORMAS.find(p => p.re.test(u)) || { id: 'otra', n
 /** Comprobaciones que no se pueden automatizar sin incumplir condiciones de uso o sin APIs de pago. */
 const VERIFICACION_MANUAL = [
   { que: 'Busca el nombre exacto de la marca en Google (sesión privada)', mirar: '¿La web es el primer resultado? ¿Aparece panel de conocimiento o ficha de empresa? ¿Hay resultados de terceros que hablen de ti?' },
+  { que: 'Google Search Console: rendimiento en la IA de Google y control «Search generative AI»', mirar: '¿Qué páginas aparecen en AI Overviews y AI Mode? ¿El control permite usar la web en las respuestas? Es la única fuente oficial de esos datos.' },
+  { que: 'Bing Webmaster Tools: informe AI Performance y preferencias de IA', mirar: '¿Cuántas veces cita Copilot tu web y en qué consultas? ¿Las preferencias de entrenamiento y de respuesta dicen lo que quieres?' },
   { que: 'Google Business Profile', mirar: 'Categoría principal correcta, horario, fotos recientes, reseñas respondidas y mismo nombre, dirección y teléfono que en la web.' },
-  { que: 'Pregunta a ChatGPT, Claude, Gemini y Perplexity «¿Quién es [marca]?» y «Recomiéndame [servicio] en [zona]»', mirar: 'Anota herramienta, fecha, consulta, si te menciona, si enlaza tu web y qué fuentes cita. Repite cada mes con las mismas consultas (o usa el módulo de visibilidad en IA).' },
-  { que: 'Perfil de LinkedIn (personal y de empresa)', mirar: 'Mismo cargo, misma propuesta y enlace a la web. Ver el estudio de SSI.' },
+  { que: 'Pregunta a ChatGPT, Claude, Gemini y Perplexity «¿Quién es [marca]?» y «Recomiéndame [servicio] en [zona]»', mirar: 'Pregunta varias veces: la respuesta cambia. Anota herramienta, fecha, consulta, si te nombra, si cita tu web y qué fuentes usa. Repite cada mes con las mismas consultas, o usa el módulo de visibilidad en IA, que lo hace por ti.' },
+  { que: 'Perfil de LinkedIn (personal y de empresa)', mirar: 'Mismo cargo, misma propuesta y enlace a la web. Ver el estudio de LinkedIn.' },
   { que: 'Menciones en medios, directorios y asociaciones del sector', mirar: 'Fuentes que un modelo considere fiables y que nombren la marca con el mismo nombre y la misma descripción.' },
   { que: 'Reseñas en plataformas independientes', mirar: 'Volumen, recencia y respuestas. Las reseñas propias marcadas en la web no cuentan como prueba externa.' }
 ];

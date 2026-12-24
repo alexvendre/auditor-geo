@@ -189,6 +189,7 @@ const RESPALDO = {
   'anclas-vacias': 'oficial google-enlaces',
   'anclas-genericas': 'oficial google-enlaces',
   'enlaces-internos-nofollow': 'practica google-enlaces',
+  'enlaces-internos-utm': 'practica',
   'img-sin-alt': 'norma wcag-alt google-imagenes',
   'img-nombre-generico': 'oficial google-imagenes',
   'marcadores-pendientes': 'hecho',

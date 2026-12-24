@@ -1,15 +1,14 @@
-name: Pruebas
+name: test
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  test:
+  smoke:
     runs-on: ubuntu-latest
     strategy:
       matrix:

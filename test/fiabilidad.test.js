@@ -288,3 +288,16 @@ test('enlaces: utm_ en un enlace interno se avisa; en uno que sale de la web, no
     assert.ok(!de(r, 'enlaces-internos-utm')[0].detalle.includes('otra.example'));
   } finally { s.cerrar(); }
 });
+
+test('rastreo: el avance cuenta las páginas que hay, no los enlaces repetidos', async () => {
+  const rutas = Array.from({ length: 12 }, (_, i) => i ? `/p${i}/` : '/');
+  const s = await servidor((req, base) => rutas.includes(req.url)
+    ? { body: doc(`<main><h1>Página ${req.url}</h1>${rutas.map(r => `<a href="${base}${r}">Ir a ${r}</a>`).join(' ')}</main>`) }
+    : req.url === '/sitemap.xml' ? { tipo: 'application/xml', body: `<urlset>${rutas.map(r => `<url><loc>${base}${r}</loc></url>`).join('')}</urlset>` } : null);
+  try {
+    const avance = [];
+    const r = await auditar(s.url, { sitio: true, bots: false, progreso: (m) => { const x = /^(\d+)\/(\d+) /.exec(m); if (x) avance.push(`${x[1]}/${x[2]}`); } });
+    assert.equal(r.meta.paginas, 12);
+    assert.deepEqual(avance, rutas.map((_, i) => `${i + 1}/12`));
+  } finally { s.cerrar(); }
+});

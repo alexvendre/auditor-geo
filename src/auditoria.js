@@ -116,11 +116,14 @@ async function auditar(urlEntrada, op = {}) {
   /* ── Selección de páginas ── */
   const max = op.sitio ? (op.max || 100) : 1;
   const porClave = new Map(); // clave → registro de página
-  const cola = [portada.finalUrl];
+  const cola = [];
   const colaParametros = []; // URLs con parámetros: se dejan para el final por si son variantes de otra página
+  const apuntadas = new Set();
+  const apuntar = (u, lista = cola) => { const k = clave(u); if (!apuntadas.has(k)) { apuntadas.add(k); lista.push(u); } };
+  apuntar(portada.finalUrl);
   const enSitemap = new Set(sm.urls.map(u => clave(u.loc)));
   if (op.sitio) {
-    sm.urls.filter(u => new URL(u.loc).host.replace(/^www\./, '') === base.host.replace(/^www\./, '')).forEach(u => cola.push(u.loc));
+    sm.urls.filter(u => new URL(u.loc).host.replace(/^www\./, '') === base.host.replace(/^www\./, '')).forEach(u => apuntar(u.loc));
   }
   const vistos = new Set();
   const analizadas = new Set();
@@ -149,7 +152,7 @@ async function auditar(urlEntrada, op = {}) {
     }
     if (!lote.length) continue;
     const registros = await enParalelo(lote, op.concurrencia || 4, procesar);
-    for (const reg of registros) {
+    for (const [i, reg] of registros.entries()) {
       paginas.push(reg);
       const hp = h(reg.finalUrl || reg.url);
       if (reg.status !== 200) {
@@ -170,7 +173,7 @@ async function auditar(urlEntrada, op = {}) {
         doc, indexable: ctx.indexable, canonical: ctx.canonical, tipo: ctx.tipo, palabras: ctx.palabras, cargo: ctx.cargo,
         valores: ctx.valores, contacto: ctx.contacto, nodosLD: ctx.nodosLD || [], fecha: ctx.fecha, tiposLD: ctx.tiposLD || [], preguntas: ctx.preguntas
       });
-      progreso(`${paginas.length}/${Math.min(max, paginas.length + cola.length + colaParametros.length)} ${reg.finalUrl}`);
+      progreso(`${paginas.length}/${Math.min(max, paginas.length + registros.length - i - 1 + cola.length + colaParametros.length)} ${reg.finalUrl}`);
 
       // Descubrimiento de enlaces internos
       reg.salientes = [];
@@ -189,7 +192,7 @@ async function auditar(urlEntrada, op = {}) {
         reg.salientes.push(destino);
         if (ctxClaves.has(kd)) reg.contextuales.add(kd);
         if (!profundidad.has(kd)) profundidad.set(kd, p + 1);
-        if (op.sitio && !vistos.has(kd)) (parametros.length ? colaParametros : cola).push(destino);
+        if (op.sitio && !vistos.has(kd)) apuntar(destino, parametros.length ? colaParametros : cola);
       }
     }
   }

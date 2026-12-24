@@ -131,7 +131,7 @@ test('FAQPage con preguntas que no se ven en la página', async () => {
   const s = await servidor((req) => { if (req.url === '/faq/') return { body: pagina({ head: `<script type="application/ld+json">${ld}</script>`, cuerpo: `<p>${texto(400)}</p>` }) }; });
   try {
     const r = await auditar(s.url + '/faq/', { bots: false });
-    assert.equal(de(r, 'faq-no-visible')[0].severidad, 'alto');
+    assert.equal(de(r, 'faq-no-visible')[0].severidad, 'medio'); // incumple las directrices, pero no cambia la posición
   } finally { s.cerrar(); }
 });
 

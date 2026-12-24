@@ -49,6 +49,7 @@ function markdown(inf) {
     L.push(`*${g.areaNombre}${g.casos.length > 1 ? ` · ${g.casos.length} casos` : ''}*`, '');
     if (g.porque) L.push(`**Por qué importa.** ${g.porque}`, '');
     if (g.arreglo) L.push(`**Cómo se arregla.** ${g.arreglo}`, '');
+    if (g.respaldo) L.push(`**En qué se apoya.** ${g.respaldo.nombre}${g.respaldo.fuentes.length ? ': ' + g.respaldo.fuentes.map(x => `[${x.autor}, ${x.titulo}](${x.url})`).join('; ') : ''}.`, '');
     g.variantes.slice(0, 25).forEach(v => {
       const urls = m.modo === 'sitio' ? (v.urls.length > 1 ? `${v.urls.length} páginas: ` : '') + v.urls.slice(0, 10).map(u => `\`${ruta(u)}\``).join(', ') + (v.urls.length > 10 ? '…' : '') : '';
       L.push(`- ${[(v.detalle || '').replace(/\|/g, '\\|'), urls].filter(Boolean).join(' — ')}`);

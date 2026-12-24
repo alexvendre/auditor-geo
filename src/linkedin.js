@@ -71,7 +71,7 @@ function analizarSSI(ssi, historial = []) {
 
   for (const v of valores) {
     const b = banda(v.valor);
-    if (b === 'débil') h('ssi-pilar-debil', 'medio', `${v.nombre}: ${v.valor}/25`);
+    if (b === 'débil') h('ssi-pilar-debil', 'bajo', `${v.nombre}: ${v.valor}/25`);
     else if (b === 'mejorable') h('ssi-pilar-mejorable', 'bajo', `${v.nombre}: ${v.valor}/25`);
     else h('ssi-pilar-fuerte', 'ok', `${v.nombre}: ${v.valor}/25`);
   }
@@ -140,11 +140,11 @@ function analizarExportacion(archivos, ahora = Date.now()) {
     const titular = p.Headline || '';
     const extracto = p.Summary || '';
     datos.perfil = { titular: titular.length, extracto: extracto.length, web: !!p.Websites, sector: !!p.Industry, ubicacion: !!(p['Geo Location'] || p.Location) };
-    if (!titular) h('li-titular-falta', 'alto');
+    if (!titular) h('li-titular-falta', 'medio');
     else if (/^[^|·,]{0,60}\b(en|at|@)\b[^|·,]{0,40}$/i.test(titular) && !/ayud|help|para |for /i.test(titular)) h('li-titular-cargo', 'bajo', `«${titular}» (${titular.length} car.)`);
     else h('li-titular-ok', 'ok', `${titular.length} caracteres`);
-    if (!extracto) h('li-extracto-falta', 'alto');
-    else if (extracto.length < 600) h('li-extracto-corto', 'medio', `${extracto.length} caracteres`);
+    if (!extracto) h('li-extracto-falta', 'medio');
+    else if (extracto.length < 600) h('li-extracto-corto', 'bajo', `${extracto.length} caracteres`);
     else h('li-extracto-ok', 'ok', `${extracto.length} caracteres`);
     if (!p.Websites) h('li-sin-web', 'bajo');
   } else h('li-export-incompleta', 'info', 'Falta Profile.csv');
@@ -165,7 +165,7 @@ function analizarExportacion(archivos, ahora = Date.now()) {
   if (skills) {
     const n = aObjetos(skills, ['Name']).length;
     datos.aptitudes = n;
-    if (n < 5) h('li-aptitudes-pocas', 'medio', `${n} aptitudes`);
+    if (n < 5) h('li-aptitudes-pocas', 'bajo', `${n} aptitudes`);
   }
 
   // Recomendaciones

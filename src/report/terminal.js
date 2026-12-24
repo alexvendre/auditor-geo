@@ -34,7 +34,7 @@ function terminal(inf, { color = true, detalle = false } = {}) {
   for (const g of problemas) {
     const n = g.casos.length;
     L.push('');
-    L.push(`${etiqueta(g.severidad)} ${c.neg}${g.titulo}${c.off}${n > 1 ? `  ${c.dim}${n} casos${c.off}` : ''}  ${c.dim}[${g.areaNombre}]${c.off}`);
+    L.push(`${etiqueta(g.severidad)} ${c.neg}${g.titulo}${c.off}${n > 1 ? `  ${c.dim}${n} casos${c.off}` : ''}  ${c.dim}[${g.areaNombre}${g.respaldo ? ' · ' + g.respaldo.nombre.toLowerCase() : ''}]${c.off}`);
     const max = detalle ? Infinity : 4;
     g.variantes.slice(0, max).forEach(v => {
       let linea = v.detalle || '';
@@ -47,6 +47,7 @@ function terminal(inf, { color = true, detalle = false } = {}) {
     });
     if (g.variantes.length > max) L.push(`           ${c.dim}… y ${g.variantes.length - max} más (usa --detalle o el informe HTML)${c.off}`);
     if (g.arreglo) L.push(`           → ${g.arreglo}`);
+    if (detalle && g.respaldo) g.respaldo.fuentes.forEach(x => L.push(`           ${c.dim}${x.autor}: ${x.titulo} · ${x.url}${c.off}`));
   }
 
   if (info.length) {

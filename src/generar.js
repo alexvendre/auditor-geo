@@ -24,7 +24,7 @@ async function portada(url) {
   const home = await pedir(origen + '/', { ua: UA_NAVEGADOR });
   const doc = analizar(home.body || r.body, origen + '/');
   const nodos = doc.jsonld.filter(b => b.ok).flatMap(b => J.nodos(b.datos));
-  const entidad = nodos.find(n => J.esTipo(n, J.TIPOS_ENTIDAD) && n.name);
+  const entidad = J.duenoDeLaWeb(nodos).principal;
   const nombre = doc.meta('og:site_name') || (entidad && entidad.name) || sinMarca(doc.title) || new URL(origen).host;
   return { origen, doc, nodos, entidad, nombre };
 }

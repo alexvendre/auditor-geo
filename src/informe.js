@@ -5,14 +5,22 @@
  */
 
 const { AREAS, entrada } = require('./catalogo');
+const { respaldo, TOPE } = require('./respaldo');
 
 const ORDEN = { critico: 0, alto: 1, medio: 2, bajo: 3, info: 4, ok: 5 };
 const NOMBRE_SEV = { critico: 'Crítico', alto: 'Alto', medio: 'Medio', bajo: 'Bajo', info: 'Info', ok: 'Correcto' };
 
+/** La gravedad no puede superar lo que permite su respaldo: un criterio propio no es una urgencia. */
+function limitar(x) {
+  const r = respaldo(x.id);
+  const tope = r && TOPE[r.nivel];
+  return tope && ORDEN[x.severidad] < ORDEN[tope] ? { ...x, severidad: tope } : x;
+}
+
 function agrupar(hallazgos) {
   const grupos = new Map();
   const vistos = new Set();
-  for (const x of hallazgos) {
+  for (const x of hallazgos.map(limitar)) {
     const k = `${x.id}|${x.url}|${x.detalle}`;
     if (vistos.has(k)) continue;
     vistos.add(k);
@@ -20,7 +28,7 @@ function agrupar(hallazgos) {
     const clave = x.severidad === 'ok' ? x.id + '|ok' : x.id;
     if (!grupos.has(clave)) {
       const e = entrada(x.id);
-      grupos.set(clave, { id: x.id, area: e.area, areaNombre: AREAS[e.area] || e.area, titulo: e.titulo, porque: e.porque, arreglo: e.arreglo, severidad: x.severidad, casos: [] });
+      grupos.set(clave, { id: x.id, area: e.area, areaNombre: AREAS[e.area] || e.area, titulo: e.titulo, porque: e.porque, arreglo: e.arreglo, respaldo: respaldo(x.id), severidad: x.severidad, casos: [] });
     }
     const g = grupos.get(clave);
     g.casos.push({ url: x.url, detalle: x.detalle, evidencia: x.evidencia, severidad: x.severidad });

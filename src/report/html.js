@@ -5,6 +5,7 @@
  */
 const { NOMBRE_SEV } = require('../informe');
 const { alcance, titulo } = require('./terminal');
+const { NIVELES, CONSULTADAS } = require('../respaldo');
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -33,6 +34,7 @@ function html(inf, { autor = '', marca = '' } = {}) {
       <div class="cuerpo">
         ${g.porque ? `<p><strong>Por qué importa.</strong> ${esc(g.porque)}</p>` : ''}
         ${g.arreglo ? `<p><strong>Cómo se arregla.</strong> ${esc(g.arreglo)}</p>` : ''}
+        ${g.respaldo ? `<p class="respaldo"><strong title="${esc(g.respaldo.explica)}">${esc(g.respaldo.nombre)}.</strong> ${g.respaldo.fuentes.length ? g.respaldo.fuentes.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.autor)}: ${esc(x.titulo)}</a>`).join(' · ') : esc(g.respaldo.explica)}</p>` : ''}
         <ul class="casos">
           ${g.variantes.slice(0, 60).map(v => `<li>${v.detalle ? `<span>${esc(v.detalle)}</span>` : ''}${m.modo === 'sitio' ? `<span class="urls">${v.urls.length > 1 ? `${v.urls.length} páginas: ` : ''}${v.urls.slice(0, 40).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(ruta(u))}</a>`).join(', ')}${v.urls.length > 40 ? '…' : ''}</span>` : ''}${v.evidencia ? `<code>${esc(String(v.evidencia).slice(0, 300))}</code>` : ''}</li>`).join('')}
           ${g.variantes.length > 60 ? `<li class="mas">… y ${g.variantes.length - 60} más (ver la exportación JSON)</li>` : ''}
@@ -103,6 +105,7 @@ summary::-webkit-details-marker{display:none}
 .chip.critico{color:var(--crit)}.chip.alto{color:var(--alto)}.chip.medio{color:var(--medio)}.chip.bajo{color:var(--bajo)}.chip.info{color:var(--info)}.chip.ok{color:var(--ok)}
 .cuerpo{padding:0 16px 14px;border-top:1px solid var(--borde)}
 .cuerpo p{margin:12px 0}
+.respaldo{font-size:14px;color:var(--dim)}
 .casos{margin:8px 0 0;padding:0;list-style:none}
 .casos li{padding:8px 0;border-top:1px dashed var(--borde);font-size:14px;overflow-wrap:anywhere}
 .casos li>span{display:block}.casos .urls{color:var(--dim);margin-top:2px}.casos .urls a{font-weight:600}
@@ -186,6 +189,7 @@ ${inf.marca ? '<p><strong>Marca.</strong> Se compara cómo se nombra la marca en
 ${inf.ia ? '<p><strong>Visibilidad en IA.</strong> Se consultan las API de los asistentes con búsqueda web activada. Las respuestas de la API se parecen a las de la aplicación de consumo, pero no son idénticas, y varían entre ejecuciones: los resultados son una muestra con fecha, útiles para comparar en el tiempo con las mismas consultas, no una garantía de lo que verá cada usuario.</p>' : ''}
 ${inf.registros ? '<p><strong>Registros del servidor.</strong> Se cuentan las visitas de cada rastreador por su user-agent. Cualquiera puede escribir ese user-agent, así que solo las visitas verificadas por IP (rangos publicados por OpenAI, Perplexity, Google y Bing, o DNS inverso) prueban que es el bot real. Anthropic no publica rangos: sus visitas quedan sin verificar.</p>' : ''}
 ${inf.linkedin ? '<p><strong>LinkedIn.</strong> LinkedIn no permite leer el SSI ni los perfiles de forma automatizada. Se usan las puntuaciones que el usuario copia de linkedin.com/sales/ssi y la exportación oficial de datos de su cuenta, procesada en local: el informe solo muestra recuentos, nunca nombres ni mensajes. Las bandas «débil / mejorable / fuerte» son de esta herramienta; LinkedIn solo publica la posición relativa en tu sector y tu red.</p>' : ''}
+<p><strong>En qué se apoya cada aviso.</strong> ${Object.values(NIVELES).map(n => `<em>${esc(n.nombre)}</em>: ${esc(n.explica)}`).join(' ')} Fuentes consultadas el ${esc(new Date(CONSULTADAS + 'T12:00:00Z').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }))}: los buscadores cambian su documentación, así que abre el enlace antes de una decisión importante.</p>
 <p><strong>Qué no hace:</strong> no sustituye a Google Search Console ni a Bing Webmaster Tools, que dicen qué está indexado; no garantiza apariciones en asistentes de IA; no puntúa del 0 al 100, porque una nota agregada mezcla lo que depende de ti con lo que depende del alojamiento o de terceros. Las comprobaciones de contenido (respuesta directa, fuentes, datos) son heurísticas: señalan dónde mirar, no sustituyen el criterio.</p>
 <p class="dim">Duración: ${m.duracionS} s${m.paginas ? ` · ${m.paginas} URL solicitadas` : ''} · auditor-geo ${esc(m.version)}</p>
 </div></section>

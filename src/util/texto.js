@@ -81,4 +81,25 @@ function textoRoto(texto) {
   return (texto || '').match(/Ã[\u00a1-\u00bf]|Â[\u00a1-\u00bf]|â(?:€[™œ“”¦]|\u0080[\u0080-\u00bf])/g) || [];
 }
 
-module.exports = { esPregunta, esRutaLegal, tipoRutaLegal, esPaginacion, tieneContacto, textoRoto, sinAcentos };
+/** Ancho de cada letra en Arial, en milésimas del tamaño de letra: es la fuente de los resultados de Google. */
+const ANCHO_ARIAL = Object.entries({
+  191: "'", 222: 'ijl’', 260: '|', 278: ' !,./:;[\\]ftIÍíï', 333: '()-`r·¡“”', 334: '{}', 355: '"', 389: '*', 469: '^', 500: 'cksvxyzçJ',
+  584: '+<=>~', 611: 'FTZ¿', 667: '&ABEKPSVXY', 722: 'CDHNRUw', 778: 'GOQ', 833: 'Mm', 889: '%', 944: 'W', 1000: '—…', 1015: '@'
+}).reduce((m, [ancho, letras]) => { for (const l of letras) m[l] = Number(ancho); return m; }, {});
+const anchoLetra = (l) => ANCHO_ARIAL[l] || ANCHO_ARIAL[sinAcentos(l)] || 556;
+
+/** Ancho aproximado en píxeles de un texto en Arial. */
+const anchoPx = (texto, tam) => [...texto].reduce((t, l) => t + anchoLetra(l), 0) * tam / 1000;
+
+/** Lo que no cabe en un ancho dado, contando los puntos suspensivos y sin partir palabras. */
+function loQueNoCabe(texto, px, tam) {
+  let ancho = anchoPx('…', tam), corte = 0;
+  for (const palabra of texto.split(/(?<=\s)/)) {
+    ancho += anchoPx(palabra, tam);
+    if (ancho > px) break;
+    corte += palabra.length;
+  }
+  return texto.slice(corte);
+}
+
+module.exports = { anchoPx, loQueNoCabe, esPregunta, esRutaLegal, tipoRutaLegal, esPaginacion, tieneContacto, textoRoto, sinAcentos };

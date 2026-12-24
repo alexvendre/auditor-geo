@@ -60,7 +60,7 @@ function politicaIA(rob, rutas, h) {
 
   for (const s of p.senales) {
     const no = /\b(search|ai-input)\s*=\s*no\b/i.test(s);
-    h('ia-content-signal', no ? 'alto' : 'info', `Content-Signal: ${s}`);
+    h('ia-content-signal', no ? 'medio' : 'info', `Content-Signal: ${s}`);
   }
   const senal = R.reglasPara(p, R.SENAL_ENTRENAMIENTO);
   const vetadas = senal.especifico ? senal.reglas.filter(r => r.tipo === 'disallow' && r.ruta) : [];
@@ -194,7 +194,7 @@ async function sitemaps(origen, declarados, h) {
   }
   const lista = [...urls.values()];
   if (invalidas.length) h('sitemap-url-invalida', 'medio', `${invalidas.length}: ${invalidas.slice(0, 3).join(', ')}`);
-  if (!leidos.length) h('sitemap-falta', 'medio', `Probados: ${candidatos.map(c => c.replace(origen, '')).join(', ')}`);
+  if (!leidos.length) h('sitemap-falta', 'bajo', `Probados: ${candidatos.map(c => c.replace(origen, '')).join(', ')}`);
   else {
     const sinLastmod = lista.filter(u => !u.lastmod).length;
     h('sitemap-ok', 'ok', `${leidos.length} archivo(s), ${lista.length} URLs` + (sinLastmod ? ` (${sinLastmod} sin lastmod)` : ''));

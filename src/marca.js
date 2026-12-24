@@ -11,6 +11,7 @@
 
 const { pedir, enParalelo, UA_NAVEGADOR } = require('./http');
 const J = require('./jsonld');
+const { version: VERSION } = require('../package.json');
 const { normalizarTexto } = require('./checks/pagina');
 
 const PLATAFORMAS = [
@@ -57,10 +58,11 @@ function nombreEnTitles(tituloPortada, titulos = []) {
   return RE_FORMA_JURIDICA.test(s) ? { origen: 'sufijo del title', valor: s } : null;
 }
 
-function nombresDeclarados(doc, nodosLD, titulos) {
+const esPersona = (n) => J.esTipo(n, ['Person']);
+
+function nombresDeclarados(doc, entidades, titulos) {
   const nombres = [];
-  const ent = nodosLD.filter(n => J.esTipo(n, [...J.TIPOS_ENTIDAD, 'WebSite']) && n.name);
-  ent.forEach(n => nombres.push({ origen: `JSON-LD ${J.tiposDe(n).join('/')}`, valor: String(n.name) }));
+  entidades.forEach(n => nombres.push({ origen: `JSON-LD ${J.tiposDe(n).join('/')}`, valor: String(n.name) }));
   if (doc.meta('og:site_name')) nombres.push({ origen: 'og:site_name', valor: doc.meta('og:site_name') });
   const sufijo = nombreEnTitles(doc.title, titulos);
   if (sufijo) nombres.push(sufijo);
@@ -76,35 +78,33 @@ async function auditarMarca(p) {
   const hallazgos = [];
   const h = (id, severidad, detalle = '') => hallazgos.push({ id, severidad, detalle, url: p.origen + '/' });
   const { doc, nodosLD } = p;
-  const idx = J.indicePorId(nodosLD);
-  const completa = (n) => (n['@id'] && idx.has(n['@id'])) ? idx.get(n['@id']) : n;
-  const entidades = nodosLD.filter(n => J.esTipo(n, J.TIPOS_ENTIDAD)).map(completa).filter(n => n.name);
-  const personas = entidades.filter(n => J.esTipo(n, ['Person']));
-  const orgs = entidades.filter(n => !J.esTipo(n, ['Person']));
-  const tipo = personas.length && !orgs.length ? 'persona' : orgs.length && !personas.length ? 'organizacion' : personas.length ? 'mixta' : 'desconocida';
+  const { principal, propias: entidades } = J.duenoDeLaWeb(nodosLD);
+  const tipo = !principal ? 'desconocida' : esPersona(principal) ? 'persona' : 'organizacion';
+  // Quien firma en la web de una empresa, o la empresa de quien tiene una web personal, no es otro nombre de la marca
+  const deLaMarca = principal ? [...new Set([principal, ...entidades.filter(n => esPersona(n) === esPersona(principal))])] : [];
 
   // 1. Coherencia del nombre
-  const nombres = nombresDeclarados(doc, nodosLD, p.titulos);
+  const nombres = nombresDeclarados(doc, [...nodosLD.filter(n => J.esTipo(n, ['WebSite']) && n.name), ...deLaMarca], p.titulos);
   if (p.llmsH1) nombres.push({ origen: 'llms.txt', valor: p.llmsH1 });
-  const nombre = p.nombre || (orgs[0] && orgs[0].name) || (personas[0] && personas[0].name) || doc.meta('og:site_name') || null;
+  const nombre = p.nombre || (principal && String(principal.name)) || doc.meta('og:site_name') || null;
   const n0 = normalizarTexto(nombre || '');
   if (nombre) {
     const distintos = nombres.filter(x => { const v = normalizarTexto(x.valor); return v && !v.includes(n0) && !n0.includes(v); });
     if (distintos.length) h('marca-nombre-incoherente', 'medio', `Referencia: «${nombre}». Distinto en: ${distintos.map(d => `${d.origen} «${d.valor}»`).join(' · ')}`);
     else if (nombres.length > 1) h('marca-nombre-ok', 'ok', `«${nombre}» en ${nombres.length} lugares`);
-    if (p.nombre && !normalizarTexto(doc.textoCompleto).includes(n0)) h('marca-nombre-ausente', 'alto', `«${p.nombre}» no aparece en el texto de la portada`);
+    if (p.nombre && !normalizarTexto(doc.textoCompleto).includes(n0)) h('marca-nombre-ausente', 'medio', `«${p.nombre}» no aparece en el texto de la portada`);
   }
 
   // 2. Ficha de la entidad
-  if (personas.length) {
-    const per = personas[0];
+  if (tipo === 'persona') {
+    const per = principal;
     const faltan = ['jobTitle', 'image', 'sameAs', 'url', 'knowsAbout'].filter(k => !per[k] || (Array.isArray(per[k]) && !per[k].length));
     if (!per.worksFor && !per.affiliation) faltan.push('worksFor');
     if (faltan.length) h('marca-persona-incompleta', faltan.length > 2 ? 'medio' : 'bajo', `${per.name}: falta ${faltan.join(', ')}`);
     else h('marca-persona-ok', 'ok', String(per.name));
   }
-  if (orgs.length) {
-    const o = orgs[0];
+  if (tipo === 'organizacion') {
+    const o = principal;
     const faltan = ['logo', 'url', 'sameAs'].filter(k => !o[k]);
     if (!o.contactPoint && !o.telephone && !o.email) faltan.push('contactPoint o telephone');
     if (J.esTipo(o, J.SUBTIPOS_NEGOCIO) && !o.address) faltan.push('address');
@@ -136,14 +136,14 @@ async function auditarMarca(p) {
   const ids = new Set(perfiles.map(x => x.id));
   if (!ids.has('linkedin') && !enlacesRedes.some(u => /linkedin/i.test(u))) h('marca-sin-linkedin', 'medio');
   if (p.linkedinUrl && !sameAs.some(s => s.toLowerCase().includes(p.linkedinUrl.toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')))) h('marca-linkedin-no-declarado', 'bajo', p.linkedinUrl);
-  if (orgs.some(o => J.esTipo(o, J.SUBTIPOS_NEGOCIO)) && !ids.has('gbp')) h('marca-sin-gbp', 'info');
+  if (deLaMarca.some(o => J.esTipo(o, J.SUBTIPOS_NEGOCIO)) && !ids.has('gbp')) h('marca-sin-gbp', 'info');
   const conVuelta = perfiles.filter(x => x.enlazaVuelta).length;
   if (perfiles.length && conVuelta) h('marca-perfiles-ok', 'ok', `${conVuelta} de ${perfiles.length} perfiles enlazan de vuelta a ${host}`);
 
   // 4. Bases de conocimiento abiertas (opcional: hace peticiones a terceros)
   let wikidata = null;
   if (p.wikidata && nombre) {
-    const r = await pedir(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(nombre)}&language=es&uselang=es&format=json&limit=5`, { ua: 'auditor-geo/3 (https://github.com/alexvendre/auditor-geo)', timeoutMs: 12000 });
+    const r = await pedir(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(nombre)}&language=es&uselang=es&format=json&limit=5`, { ua: `auditor-geo/${VERSION} (https://github.com/alexvendre/auditor-geo)`, timeoutMs: 12000 });
     if (r.status === 200) {
       try {
         const d = JSON.parse(r.body);

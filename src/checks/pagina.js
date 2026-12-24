@@ -8,7 +8,7 @@
 const J = require('../jsonld');
 const D = require('../directivas');
 const { texto, contarPalabras, bloques } = require('../html');
-const { esPregunta, esRutaLegal, tieneContacto, textoRoto } = require('../util/texto');
+const { anchoPx, loQueNoCabe, esPregunta, esRutaLegal, tieneContacto, textoRoto } = require('../util/texto');
 
 const SEPARADORES_TITLE = /\s[|–—·•:»\-]\s(?!.*\s[|–—·•:»\-]\s)/;
 const RE_RESPUESTA = /\b(es|son|eres|soy|somos|era|consist\w+|signific\w+|se trata|sirve\w*|permit\w+|ayud\w+|cuesta\w*|vale|dura|tarda\w*|depende|s[ií]\b|no\b|és|són|serveix|is|are|means|costs?|takes|helps?)\b/i;
@@ -71,7 +71,7 @@ function rastreo(ctx) {
 
   const canon = [...new Set(doc.canonical)];
   if (!canon.length) {
-    if (ctx.indexable) h('canonical-falta', 'medio');
+    if (ctx.indexable) h('canonical-falta', 'bajo');
   } else if (canon.length > 1) {
     h('canonical-multiple', 'alto', canon.join(' · '));
   } else {
@@ -95,8 +95,10 @@ function onpage(ctx) {
     const partes = doc.title.split(SEPARADORES_TITLE);
     const propio = partes.length > 1 && partes[1].length <= 40 ? partes[0].trim() : doc.title;
     ctx.titlePropio = propio;
-    if (total > 65 && propio.length > 60) h('title-largo', 'medio', `${total} caracteres (${propio.length} sin la marca). Se perdería: «…${doc.title.slice(57)}»`, doc.title);
-    else if (total > 65) h('title-largo', 'bajo', `${total} caracteres. Se cortaría la marca (${propio.length} sin ella), que es lo menos grave.`, doc.title);
+    // Google no fija un máximo: corta por ancho. En escritorio caben unos 600 px a 20 px de letra.
+    const px = Math.round(anchoPx(doc.title, 20));
+    const perdido = px > 600 ? loQueNoCabe(doc.title, 600, 20) : '';
+    if (perdido) h('title-largo', 'bajo', `${px} px de los ~600 que se ven. ` + (doc.title.length - perdido.length >= propio.length ? 'Se cortaría la marca, que es lo menos grave.' : `Se perdería: «${perdido}»`), doc.title);
     else if (propio.length < 20 && !ctx.tipo.esPortada && !ctx.tipo.esLegal && !ctx.tipo.esArchivo) h('title-corto', 'bajo', `${propio.length} caracteres: «${doc.title}»`);
     else h('title-ok', 'ok', `${total} car.: «${doc.title}»`);
   }
@@ -112,8 +114,8 @@ function onpage(ctx) {
   }
 
   const h1 = doc.h1;
-  if (!h1.length) h('h1-falta', 'alto');
-  else if (h1.every(x => !x.texto)) h('h1-vacio', 'alto');
+  if (!h1.length) h('h1-falta', 'medio');
+  else if (h1.every(x => !x.texto)) h('h1-vacio', 'medio');
   else if (h1.length > 1) h('h1-varios', 'bajo', h1.map(x => `«${x.texto.slice(0, 50)}»`).join(' · '));
   else h('h1-ok', 'ok', `«${h1[0].texto.slice(0, 90)}»`);
 
@@ -175,7 +177,7 @@ function datos(ctx) {
   if (!bloquesLD.length) {
     // El fallo silencioso: el alojamiento quita <script> pero deja el JSON como texto
     if (/[«"“']@context[»"”']\s*:|[«"“']@graph[»"”']\s*:/.test(doc.textoCompleto)) h('jsonld-fugado', 'alto');
-    else if (!doc.microdatos && !doc.rdfa) h('jsonld-falta', ctx.tipo.esLegal ? 'bajo' : 'medio');
+    else if (!doc.microdatos && !doc.rdfa) h('jsonld-falta', 'bajo');
   }
   if (doc.microdatos || doc.rdfa) h('microdatos', 'info', doc.microdatos ? 'itemscope/itemprop detectado' : 'RDFa detectado');
 
@@ -200,6 +202,10 @@ function datos(ctx) {
     const rec = problemas.filter(p => p.nivel === 'rec');
     if (req.length) h('jsonld-req', 'medio', req.map(p => `${p.tipo}: ${p.prop}${p.nota ? ' (' + p.nota + ')' : ''}`).join(' · '));
     if (rec.length) h('jsonld-rec', 'bajo', rec.map(p => `${p.tipo}: ${p.prop}${p.nota ? ' (' + p.nota + ')' : ''}`).join(' · '));
+    const raros = J.desconocidos(bloquesLD.filter(b => b.ok).map(b => b.datos), new Set(aValidar));
+    const corregir = (x) => x.nombre + (x.parecido ? ` → ${x.parecido}` : '');
+    if (raros.tipos.length) h('jsonld-tipo-desconocido', 'medio', raros.tipos.map(corregir).join(' · '));
+    if (raros.propiedades.length) h('jsonld-prop-desconocida', 'bajo', raros.propiedades.map(x => `${x.tipo}: ${corregir(x)}`).join(' · '));
     const AUXILIARES = ['ListItem', 'ReadAction', 'SearchAction', 'EntryPoint', 'PropertyValueSpecification', 'ImageObject', 'PostalAddress', 'GeoCoordinates', 'ContactPoint', 'OpeningHoursSpecification', 'Offer', 'Rating', 'AggregateRating', 'Answer', 'Question', 'Place', 'Country', 'City', 'State', 'AdministrativeArea', 'MonetaryAmount', 'QuantitativeValue', 'Language', 'DefinedTerm', 'CreativeWork', 'Thing', 'PriceSpecification'];
     const tipos = [...new Set(nodosLD.flatMap(J.tiposDe))].filter(t => !AUXILIARES.includes(t));
     if (!req.length && !invalidos.length) h('jsonld-ok', 'ok', 'Tipos: ' + tipos.join(', '));
@@ -213,7 +219,7 @@ function datos(ctx) {
       const visibleNorm = normalizarTexto(doc.textoCompleto);
       const noVisibles = preguntas.filter(p => !visibleNorm.includes(normalizarTexto(p).slice(0, 60)));
       if (preguntas.length && noVisibles.length / preguntas.length > 0.3) {
-        h('faq-no-visible', 'alto', `${noVisibles.length} de ${preguntas.length} no aparecen en el texto: «${noVisibles[0].slice(0, 80)}»`);
+        h('faq-no-visible', 'medio', `${noVisibles.length} de ${preguntas.length} no aparecen en el texto: «${noVisibles[0].slice(0, 80)}»`);
       }
     }
   }
@@ -234,7 +240,7 @@ function contenido(ctx) {
 
   const exenta = tipo.esLegal || (cfg.exentasDeLongitud || []).some(p => ctx.url.includes(p));
   if (!exenta && !tipo.esPortada && !tipo.esArchivo && palabras < (cfg.minPalabras || 300)) {
-    h('contenido-escaso', palabras < 120 ? 'medio' : 'bajo', `~${palabras} palabras en el contenido principal (medido en <${doc.principal.origen}>, sin menú ni pie)`);
+    h('contenido-escaso', 'bajo', `~${palabras} palabras en el contenido principal (medido en <${doc.principal.origen}>, sin menú ni pie)`);
   }
 
   // Párrafos largos y bloques sin subtítulo (unidades de extracción)
@@ -328,14 +334,11 @@ function entidad(ctx) {
   ctx.contacto = { tel: tels.length > 0, mail: mails.length > 0, otro: mensajeria || escrito };
 
   if (tipo.esPortada) {
-    const entidades = nodosLD.filter(n => J.esTipo(n, J.TIPOS_ENTIDAD) && Object.keys(n).some(k => !k.startsWith('@')));
-    if (!entidades.length) h('entidad-falta', 'medio');
-    else {
-      const idx = J.indicePorId(nodosLD);
-      const conSameAs = entidades.some(n => { const c = n['@id'] && idx.has(n['@id']) ? idx.get(n['@id']) : n; return [].concat(c.sameAs || []).length > 0; });
-      if (!conSameAs) h('entidad-sin-sameas', 'bajo', 'Entidades: ' + [...new Set(entidades.flatMap(J.tiposDe))].join(', '));
-      else h('entidad-ok', 'ok', [...new Set(entidades.flatMap(J.tiposDe))].join(', '));
-    }
+    const { propias } = J.duenoDeLaWeb(nodosLD);
+    const tiposPropios = [...new Set(propias.flatMap(J.tiposDe))].join(', ');
+    if (!propias.length) h('entidad-falta', 'medio');
+    else if (!propias.some(n => [].concat(n.sameAs || []).length)) h('entidad-sin-sameas', 'bajo', 'Entidades: ' + tiposPropios);
+    else h('entidad-ok', 'ok', tiposPropios);
     if (!tels.length && !mails.length && !ctx.contacto.otro) h('contacto-falta', 'medio');
   }
 
@@ -355,7 +358,8 @@ function rendimiento(ctx) {
   else if (res.ttfb > 800) h('ttfb-lento', 'medio', `${res.ttfb} ms hasta las cabeceras (una medición desde el auditor)`);
 
   const kb = Math.round(res.bytes / 1024);
-  if (kb > 1500) h('html-pesado', 'medio', `${kb} KB de HTML`);
+  if (kb > 2048) h('html-pesado', 'alto', `${kb} KB de HTML. Googlebot solo lee los primeros 2 MB: el resto no se indexa.`);
+  else if (kb > 1500) h('html-pesado', 'medio', `${kb} KB de HTML`);
   else if (kb > 600) h('html-pesado', 'bajo', `${kb} KB de HTML`);
 
   const enc = res.headers.get('content-encoding');

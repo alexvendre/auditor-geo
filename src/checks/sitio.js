@@ -29,6 +29,7 @@ async function robots(origen, h) {
   if (!comodin.permitido) h('robots-bloqueo-global', 'critico', `Regla: ${comodin.regla.tipo}: ${comodin.regla.ruta}`);
   else if (!todo.permitido) h('robots-bloqueo-global', 'critico', `Googlebot bloqueado: ${todo.regla.tipo}: ${todo.regla.ruta}`);
   if (p.errores.length) h('robots-sintaxis', 'bajo', p.errores.slice(0, 4).map(e => `línea ${e.linea}: «${e.texto}»`).join(' · '));
+  if (p.noindex.length) h('robots-noindex', 'medio', p.noindex.slice(0, 4).map(r => `Noindex: ${r}`).join(' · '));
   if (!p.sitemaps.length) h('robots-sin-sitemap', 'bajo');
   if (comodin.permitido && todo.permitido && !p.errores.length && p.sitemaps.length) h('robots-ok', 'ok', `${p.grupos.length} grupo(s), ${p.sitemaps.length} sitemap(s) declarado(s)`);
   return out;
@@ -48,16 +49,28 @@ function politicaIA(rob, rutas, h) {
 
   const busqueda = porTipo(['busqueda']);
   const usuario = porTipo(['usuario']);
-  const entreno = porTipo(['entrenamiento', 'token']);
+  // Google-Extended decide dos cosas a la vez: entrenar con tu contenido y que Gemini lo use para responder
+  const gemini = porTipo(['token']).filter(b => b.token === 'Google-Extended');
+  const entreno = porTipo(['entrenamiento', 'token']).filter(b => b.token !== 'Google-Extended');
   if (busqueda.length) h('ia-robots-busqueda-bloqueado', busqueda.some(b => !b.permitido) ? 'alto' : 'medio', describe(busqueda));
   if (usuario.length) h('ia-robots-usuario-bloqueado', 'medio', describe(usuario));
+  if (gemini.length) h('ia-robots-gemini', 'medio', describe(gemini));
   if (entreno.length) h('ia-robots-entrenamiento-bloqueado', 'info', describe(entreno));
-  if (!busqueda.length && !usuario.length) h('ia-robots-ok', 'ok', `${resultado.length} agentes revisados` + (entreno.length ? ` (bloqueas ${entreno.length} de entrenamiento, que es una decisión aparte)` : ''));
+  if (!busqueda.length && !usuario.length && !gemini.length) h('ia-robots-ok', 'ok', `${resultado.length} agentes revisados` + (entreno.length ? ` (bloqueas ${entreno.length} de entrenamiento, que es una decisión aparte)` : ''));
 
   for (const s of p.senales) {
     const no = /\b(search|ai-input)\s*=\s*no\b/i.test(s);
     h('ia-content-signal', no ? 'alto' : 'info', `Content-Signal: ${s}`);
   }
+  const senal = R.reglasPara(p, R.SENAL_ENTRENAMIENTO);
+  const vetadas = senal.especifico ? senal.reglas.filter(r => r.tipo === 'disallow' && r.ruta) : [];
+  if (vetadas.length) {
+    const arrastraGemini = !R.reglasPara(p, 'Google-Extended').especifico;
+    h('ia-senal-entrenamiento', arrastraGemini ? 'bajo' : 'info', `Disallow: ${vetadas.map(r => r.ruta).join(', ')}` +
+      (arrastraGemini ? '. No nombras Google-Extended: Google ha anunciado que lo tratará como bloqueado, y eso también quita tu web de las respuestas de la app Gemini.' : ''));
+  }
+  if (p.contentUsage.length) h('ia-content-usage', 'info', p.contentUsage.map(v => `Content-Usage: ${v}`).join(' · '));
+  if (p.licencias.length) h('ia-licencia-rsl', 'info', p.licencias.join(', '));
   return resultado;
 }
 

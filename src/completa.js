@@ -50,7 +50,7 @@ async function auditoriaCompleta(p, progreso = () => {}) {
       const llms = await pedir(origen + '/llms.txt', { ua: UA_NAVEGADOR });
       const llmsH1 = llms.status === 200 && !/<html/i.test(llms.body.slice(0, 300)) ? ((llms.body.replace(/^﻿/, '').match(/^#\s+([^\n:|–—-]+)/) || [])[1] || '').trim() : '';
       const m = p.marca || {};
-      const r = await auditarMarca({ doc, nodosLD, origen, nombre: m.nombre, perfiles: m.perfiles, linkedinUrl: m.linkedin || (p.linkedin && p.linkedin.perfil), wikidata: m.wikidata, llmsH1 });
+      const r = await auditarMarca({ doc, nodosLD, origen, nombre: m.nombre, perfiles: m.perfiles, linkedinUrl: m.linkedin || (p.linkedin && p.linkedin.perfil), wikidata: m.wikidata, llmsH1, titulos: base.paginas.map(x => x.title).filter(Boolean) });
       resultado.hallazgos.push(...completar(r.hallazgos));
       resultado.marca = r.datos;
       resultado.meta.modulos.marca = true;

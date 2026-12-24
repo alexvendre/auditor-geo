@@ -209,3 +209,20 @@ test('marca: nombre incoherente, perfil roto y perfil que enlaza de vuelta', asy
     assert.ok(i.includes('marca-org-incompleta'));
   } finally { s.cerrar(); }
 });
+
+const marcaDe = async (title, extra = {}) => {
+  const ld = { '@context': 'https://schema.org', '@type': 'Person', name: 'Ana Pérez Gil', url: 'https://midominio.com', sameAs: [] };
+  const doc = analizar(`<html><head><title>${title}</title><meta property="og:site_name" content="Ana Pérez Gil"><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body><p>Ana Pérez Gil</p></body></html>`, 'https://midominio.com/');
+  return ids((await auditarMarca({ doc, nodosLD: doc.jsonld.flatMap(b => J.nodos(b.datos)), origen: 'https://midominio.com', ...extra })).hallazgos);
+};
+
+test('marca: un lema en el title de la portada no es otro nombre de marca', async () => {
+  assert.ok(!(await marcaDe('IA Partner | Ana Pérez · IA con proyectos reales')).includes('marca-nombre-incoherente'));
+  assert.ok(!(await marcaDe('Asesoría fiscal en Terrassa | Contabilidad y laboral')).includes('marca-nombre-incoherente'));
+});
+
+test('marca: un sufijo distinto repetido en las páginas interiores sí lo es', async () => {
+  const titulos = ['Servicios | Marca Antigua', 'Contacto | Marca Antigua', 'Blog | Marca Antigua', 'Equipo | Marca Antigua'];
+  assert.ok((await marcaDe('Ana Pérez Gil', { titulos })).includes('marca-nombre-incoherente'));
+  assert.ok(!(await marcaDe('Ana Pérez Gil', { titulos: titulos.map(t => t.replace('Marca Antigua', 'Ana Pérez')) })).includes('marca-nombre-incoherente'));
+});

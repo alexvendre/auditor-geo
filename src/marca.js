@@ -41,20 +41,36 @@ const VERIFICACION_MANUAL = [
   { que: 'Reseñas en plataformas independientes', mirar: 'Volumen, recencia y respuestas. Las reseñas propias marcadas en la web no cuentan como prueba externa.' }
 ];
 
-function nombresDeclarados(doc, nodosLD) {
+const RE_FORMA_JURIDICA = /\b(s\.?\s?l\.?\s?[pu]?|s\.?\s?a\.?\s?u?|s\.?\s?c\.?\s?p|ltd|llc|inc|gmbh|sarl|coop)\.?$/i;
+const ultimoTramo = (t) => { const x = (t || '').split(/\s[|–—·•\-]\s/); return x.length > 1 ? x.pop().trim() : ''; };
+/**
+ * Nombre de marca que usan los titles. En la portada, lo que va al final suele ser un lema
+ * («… · IA con proyectos reales»), así que solo cuenta si es una razón social. En las páginas
+ * interiores, un mismo final repetido sí es la marca.
+ */
+function nombreEnTitles(tituloPortada, titulos = []) {
+  const veces = new Map();
+  titulos.map(ultimoTramo).filter(t => t && t.length <= 40).forEach(t => veces.set(t, (veces.get(t) || 0) + 1));
+  const [comun, n] = [...veces].sort((a, b) => b[1] - a[1])[0] || ['', 0];
+  if (n >= 3 && n >= titulos.length / 2) return { origen: `final del title en ${n} páginas`, valor: comun };
+  const s = ultimoTramo(tituloPortada);
+  return RE_FORMA_JURIDICA.test(s) ? { origen: 'sufijo del title', valor: s } : null;
+}
+
+function nombresDeclarados(doc, nodosLD, titulos) {
   const nombres = [];
   const ent = nodosLD.filter(n => J.esTipo(n, [...J.TIPOS_ENTIDAD, 'WebSite']) && n.name);
   ent.forEach(n => nombres.push({ origen: `JSON-LD ${J.tiposDe(n).join('/')}`, valor: String(n.name) }));
   if (doc.meta('og:site_name')) nombres.push({ origen: 'og:site_name', valor: doc.meta('og:site_name') });
-  const sufijo = (doc.title || '').split(/\s[|–—·•\-]\s/).slice(1).pop();
-  if (sufijo && sufijo.length <= 40) nombres.push({ origen: 'sufijo del title', valor: sufijo.trim() });
+  const sufijo = nombreEnTitles(doc.title, titulos);
+  if (sufijo) nombres.push(sufijo);
   const copy = doc.textoCompleto.match(/©\s*(?:\d{4}\s*[-–]?\s*\d{0,4})?\s*([A-ZÀ-Ý][\wÀ-ÿ&.\- ]{2,40}?)(?=\.|\s[-–|·]|\s{2}|$|\s(?:Todos|All|Tots))/);
   if (copy) nombres.push({ origen: 'copyright del pie', valor: copy[1].trim() });
   return nombres;
 }
 
 /**
- * @param {object} p { doc, nodosLD, origen, nombre (opcional), perfiles: [], linkedinUrl, wikidata: bool, llmsH1 }
+ * @param {object} p { doc, nodosLD, origen, nombre (opcional), perfiles: [], linkedinUrl, wikidata: bool, llmsH1, titulos: [] }
  */
 async function auditarMarca(p) {
   const hallazgos = [];
@@ -68,7 +84,7 @@ async function auditarMarca(p) {
   const tipo = personas.length && !orgs.length ? 'persona' : orgs.length && !personas.length ? 'organizacion' : personas.length ? 'mixta' : 'desconocida';
 
   // 1. Coherencia del nombre
-  const nombres = nombresDeclarados(doc, nodosLD);
+  const nombres = nombresDeclarados(doc, nodosLD, p.titulos);
   if (p.llmsH1) nombres.push({ origen: 'llms.txt', valor: p.llmsH1 });
   const nombre = p.nombre || (orgs[0] && orgs[0].name) || (personas[0] && personas[0].name) || doc.meta('og:site_name') || null;
   const n0 = normalizarTexto(nombre || '');

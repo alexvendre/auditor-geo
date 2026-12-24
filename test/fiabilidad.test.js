@@ -169,6 +169,15 @@ test('preguntas: cada idioma con sus palabras', () => {
     assert.equal(esPregunta(t, l), false, `${t} (${l})`);
 });
 
+test('respuesta directa: «Respuesta corta: …» lo es, se redacte como se redacte', async () => {
+  const con = (p, h1 = 'Cómo ejecutar una IA en local') => servidor((req) => req.url === '/guia/' ? { body: doc(`<main><h1>${h1}</h1><p>${p}</p><p>${parrafo}</p></main>`) } : null);
+  for (const [p, id] of [['Respuesta corta: con Ollama puedes ejecutar el modelo en tu propio ordenador y decidir qué se guarda.', 'respuesta-directa-ok'], ['En resumen: instala Ollama, descarga un modelo y conéctalo con tu automatización en menos de una hora.', 'respuesta-directa-ok'], ['Llevo semanas dándole vueltas al asunto y por fin me he decidido a contarlo todo con calma.', 'respuesta-directa-falta']]) {
+    limpiarCache();
+    const s = await con(p);
+    try { assert.equal(de(await auditar(s.url + '/guia/', { bots: false }), id).length, 1, p); } finally { s.cerrar(); }
+  }
+});
+
 /* ── Lectura del HTML ── */
 test('contenido: la cabecera de un artículo cuenta y la del sitio no', () => {
   const d = analizar(doc('<header><p>Menú general del sitio</p></header><main><article><header><h1>Título</h1><p>Entradilla del artículo</p></header><p>Cuerpo</p></article></main>'), 'https://x.es/');

@@ -6,11 +6,14 @@
  */
 
 const J = require('../jsonld');
+const D = require('../directivas');
 const { texto, contarPalabras, bloques } = require('../html');
 const { esPregunta, esRutaLegal, tieneContacto, textoRoto } = require('../util/texto');
 
 const SEPARADORES_TITLE = /\s[|–—·•:»\-]\s(?!.*\s[|–—·•:»\-]\s)/;
 const RE_RESPUESTA = /\b(es|son|eres|soy|somos|era|consist\w+|signific\w+|se trata|sirve\w*|permit\w+|ayud\w+|cuesta\w*|vale|dura|tarda\w*|depende|s[ií]\b|no\b|és|són|serveix|is|are|means|costs?|takes|helps?)\b/i;
+/** El autor avisa de que lo que sigue es la respuesta: no hace falta adivinarlo por el verbo. */
+const RE_ROTULO_RESPUESTA = /^(respuesta (corta|breve|r[aá]pida|directa)|en (resumen|pocas palabras|breve|una frase|dos palabras)|resumen|tl;?\s?dr|lo esencial|idea clave|resposta (curta|breu|r[aà]pida)|en resum|en poques paraules|(short|quick|direct) answer|in (short|brief|a nutshell)|key takeaway)s?\s*[:.,–—-]/i;
 const RE_GENERICO = /^(haz clic aqu[ií]|clic aqu[ií]|click aqu[ií]|pincha aqu[ií]|aqu[ií]|leer m[aá]s|lee m[aá]s|ver m[aá]s|saber m[aá]s|m[aá]s informaci[oó]n|m[aá]s info|continuar leyendo|seguir leyendo|enlace|link|click here|here|read more|learn more|more|m[eé]s informaci[oó]|llegir m[eé]s|veure m[eé]s|clica aqu[ií])\.?$/i;
 
 const normalizarTel = (t) => (t || '').replace(/[^\d+]/g, '').replace(/^(\+?34|0034)/, '');
@@ -41,17 +44,27 @@ function rastreo(ctx) {
     h('redireccion-temporal', 'bajo', `${temporales.map(t => t.status + ' desde ' + t.url).join(', ')}`);
   }
 
-  const directivas = [
-    ...doc.metasTodas('robots'), ...doc.metasTodas('googlebot'), res.headers.get('x-robots-tag') || ''
-  ].join(', ').toLowerCase();
-  ctx.indexable = !/\bnoindex\b|\bnone\b/.test(directivas);
+  const dir = D.leer(['robots', 'googlebot', 'bingbot', 'msnbot'].flatMap(name => doc.metasTodas(name).map(content => ({ name, content }))), res.headers.get('x-robots-tag'));
+  const google = D.para(dir, 'googlebot');
+  const bing = [...D.para(dir, 'bingbot'), ...(dir.msnbot || [])];
+  const directivas = google.join(', ');
+  const pide = (lista, ...d) => lista.some(x => d.includes(x));
+  ctx.indexable = !pide(google, 'noindex', 'none');
   if (!ctx.indexable) h('noindex', ctx.tipo.esPortada ? 'critico' : 'alto', `Directivas: ${directivas}`);
-  if (/\bnofollow\b/.test(directivas) && !/\bnone\b/.test(directivas)) h('nofollow-pagina', 'medio', `Directivas: ${directivas}`);
+  else if (pide(bing, 'noindex', 'none')) h('noindex-bing', ctx.tipo.esPortada ? 'alto' : 'medio', `Directivas para Bing: ${bing.join(', ')}`);
+  if (pide(google, 'nofollow') && !pide(google, 'none')) h('nofollow-pagina', 'medio', `Directivas: ${directivas}`);
 
   // AEO: control de fragmentos
-  const maxSnippet = directivas.match(/max-snippet\s*:\s*(-?\d+)/);
-  if (/\bnosnippet\b/.test(directivas) || (maxSnippet && Number(maxSnippet[1]) >= 0 && Number(maxSnippet[1]) < 50)) {
+  const maxSnippet = google.map(x => x.match(/^max-snippet:(-?\d+)/)).find(Boolean);
+  if (pide(google, 'nosnippet') || (maxSnippet && Number(maxSnippet[1]) >= 0 && Number(maxSnippet[1]) < 50)) {
     h('snippet-restringido', 'alto', `Directivas: ${directivas}`);
+  }
+  // GEO: qué permite a Bing y Copilot
+  if (ctx.indexable) {
+    if (pide(bing, 'ai-grounding:disallow')) h('bing-ai-grounding', 'alto', 'ai-grounding:disallow');
+    else if (pide(bing, 'ai-grounding:disallowextended')) h('bing-ai-grounding', 'bajo', 'ai-grounding:disallowextended');
+    if (pide(bing, 'noarchive')) h('bing-noarchive', 'medio', 'noarchive');
+    else if (pide(bing, 'nocache')) h('bing-noarchive', 'bajo', 'nocache');
   }
   const dataNoSnippet = (doc.html.match(/\bdata-nosnippet\b/gi) || []).length;
   if (dataNoSnippet > 3) h('snippet-restringido', 'medio', `${dataNoSnippet} bloques marcados con data-nosnippet: ese texto no se usará en fragmentos ni respuestas.`);
@@ -244,7 +257,7 @@ function contenido(ctx) {
       const temaH1 = normalizarTexto(doc.h1[0] ? doc.h1[0].texto : doc.title || '').split(' ').filter(w => w.length >= 3 && !['que','como','para','por','los','las','del','una','con','sin','mas','tus','sus','the','and','for'].includes(w));
       const inicio = normalizarTexto(primero.split(/(?<=[.!?:])\s/)[0]).split(' ').slice(0, 20);
       const retomaTema = temaH1.filter(w => inicio.includes(w)).length >= Math.min(2, temaH1.length);
-      const directo = contarPalabras(primero) <= 80 && (RE_RESPUESTA.test(primero.slice(0, 240)) || retomaTema);
+      const directo = contarPalabras(primero) <= 100 && (RE_ROTULO_RESPUESTA.test(primero) || (contarPalabras(primero) <= 80 && (RE_RESPUESTA.test(primero.slice(0, 240)) || retomaTema)));
       if (directo) h('respuesta-directa-ok', 'ok', `«${primero.slice(0, 120)}…»`);
       else h('respuesta-directa-falta', 'bajo', `Empieza: «${primero.slice(0, 140)}…» (${contarPalabras(primero)} palabras)`);
     }

@@ -72,3 +72,68 @@ test('logs: sin bots de IA durante una semana es un aviso', async () => {
   const r = await L.analizarLogs([f]);
   assert.equal(r.hallazgos.find(h => h.id === 'logs-sin-bots-ia').severidad, 'medio');
 });
+
+/* ── Verificación de quién es quién ── */
+const http = require('node:http');
+const { limpiarCache } = require('../src/http');
+async function conRangos(archivos, lineas, rangos) {
+  limpiarCache();
+  const s = http.createServer((req, res) => {
+    const d = archivos[req.url];
+    res.writeHead(d ? 200 : 404, { 'content-type': 'application/json' }); res.end(d ? JSON.stringify(d) : 'no');
+  });
+  await new Promise(ok => s.listen(0, '127.0.0.1', ok));
+  try {
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'logs-')), 'a.log');
+    fs.writeFileSync(f, lineas.join('\n'));
+    const base = `http://127.0.0.1:${s.address().port}`;
+    const r = await L.analizarLogs([f], { verificar: true, rangos: Object.fromEntries(Object.entries(rangos).map(([t, us]) => [t, us.map(u => base + u)])) });
+    return (token) => { const b = r.datos.bots.find(x => x.token === token); return [b.verificadas, b.falsas, b.sinVerificar]; };
+  } finally { s.close(); }
+}
+
+test('logs: rangos IPv6 e IPv4 escritas como IPv6', () => {
+  assert.equal(L.enRango('2001:4860:4801:10::1a', '2001:4860:4801:10::/64'), true);
+  assert.equal(L.enRango('2001:4860:4801:11::1a', '2001:4860:4801:10::/64'), false);
+  assert.equal(L.enRango('::ffff:20.171.207.5', '20.171.206.0/23'), true);
+});
+
+test('logs: una visita por IPv6 no es suplantación si la empresa solo publica IPv4', async () => {
+  const de = await conRangos({ '/r.json': { prefixes: [{ ipv4Prefix: '216.73.216.0/22' }] } }, [
+    linea('216.73.216.9', 1, '/', 200, UA.claudeBot), linea('9.9.9.9', 2, '/', 200, UA.claudeBot), linea('2a01:4f8::1', 3, '/', 200, UA.claudeBot)
+  ], { ClaudeBot: ['/r.json'] });
+  assert.deepEqual(de('ClaudeBot'), [1, 1, 1]);
+});
+
+test('logs: usa los rangos IPv6 publicados y prueba la dirección siguiente si una ya no existe', async () => {
+  const de = await conRangos({ '/nueva.json': { prefixes: [{ ipv6Prefix: '2001:db8:1::/48' }] } }, [
+    linea('2001:db8:1::5', 1, '/', 200, UA.claudeBot), linea('2001:db8:2::5', 2, '/', 200, UA.claudeBot)
+  ], { ClaudeBot: ['/antigua.json', '/nueva.json'] });
+  assert.deepEqual(de('ClaudeBot'), [1, 1, 0]);
+});
+
+test('logs: el DNS inverso también sirve para IPv6', async () => {
+  const dns = { reverse: async () => ['crawl-1.googlebot.com'], resolve4: async () => [], resolve6: async () => ['2001:4860:4801:10:0:0:0:1'] };
+  assert.equal(await L.verificarDNS('2001:4860:4801:10::1', /\.googlebot\.com$/, dns), true);
+  assert.equal(await L.verificarDNS('2001:4860:4801:10::2', /\.googlebot\.com$/, dns), false);
+});
+
+test('logs: distingue los agentes que navegan por encargo', () => {
+  assert.equal(L.agenteDe('Mozilla/5.0 (X11; Linux x86_64) Chrome/140 Safari/537.36 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)').token, 'Google-Agent');
+  assert.equal(L.agenteDe('Mozilla/5.0 (compatible; Claude-Agent/1.0)').tipo, 'usuario');
+});
+
+test('logs: Anthropic, Amazon y Common Crawl también publican sus rangos', () => {
+  for (const t of ['ClaudeBot', 'Claude-User', 'Claude-SearchBot', 'Amazonbot', 'CCBot', 'DuckAssistBot', 'Googlebot']) assert.ok(L.RANGOS[t] && L.RANGOS[t].length, t);
+  assert.ok(L.RANGOS.Googlebot[0].includes('/crawling/ipranges/'), 'la dirección nueva va primero');
+});
+
+test('logs: el informe explica cada tipo de agente en lugar de enseñar el código interno', async () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'logs-')), 'a.log');
+  const anuncios = 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-AdsBot/1.0; +https://openai.com/adsbot';
+  fs.writeFileSync(f, [linea('1.1.1.1', 1, '/', 200, anuncios), linea('1.1.1.1', 9, '/', 200, UA.google)].join('\n'));
+  const { auditoriaCompleta } = require('../src/completa');
+  const inf = require('../src/informe').construir(await auditoriaCompleta({ marca: false, logs: { archivos: [f] } }));
+  const pagina = require('../src/report/html').html(inf);
+  assert.match(pagina, /OAI-AdsBot<\/strong><br><span class="dim">Revisión de anuncios</);
+});

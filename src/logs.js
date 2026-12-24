@@ -17,31 +17,56 @@
 
 const fs = require('fs');
 const zlib = require('zlib');
-const dns = require('dns').promises;
+const net = require('net');
+const dnsPromesas = require('dns').promises;
 const R = require('./robots');
 const { pedir } = require('./http');
 
-/** Agentes a contar: los de IA del catálogo más los buscadores clásicos como referencia. */
+/** Agentes a contar: los de IA del catálogo, los que navegan por encargo y los buscadores clásicos como referencia. */
 const AGENTES = [
   ...R.BOTS_IA.filter(b => b.tipo !== 'token').map(b => ({ token: b.token, tipo: b.tipo, empresa: b.empresa })),
+  { token: 'Claude-Agent', tipo: 'usuario', empresa: 'Anthropic' },
+  { token: 'Google-Agent', tipo: 'usuario', empresa: 'Google' },
+  { token: 'OAI-AdsBot', tipo: 'otro', empresa: 'OpenAI' },
   { token: 'Googlebot', tipo: 'buscador', empresa: 'Google' },
   { token: 'GoogleOther', tipo: 'buscador', empresa: 'Google' },
   { token: 'YandexBot', tipo: 'buscador', empresa: 'Yandex' },
   { token: 'DuckDuckBot', tipo: 'buscador', empresa: 'DuckDuckGo' }
 ];
 
-/** Rangos de IP publicados por cada empresa (para distinguir el bot real del que lo suplanta). */
+/**
+ * Rangos de IP que publica cada empresa, para distinguir el bot real del que lo suplanta.
+ * Si hay varias direcciones se usa la primera que responda (las empresas las cambian de sitio).
+ */
+const GOOGLE = ['https://developers.google.com/static/crawling/ipranges/', 'https://developers.google.com/crawling/ipranges/'];
+const RASTREADORES_GOOGLE = [...GOOGLE.map(u => u + 'common-crawlers.json'), 'https://developers.google.com/static/search/apis/ipranges/googlebot.json'];
+const ANTHROPIC = ['https://claude.com/crawling/bots.json'];
 const RANGOS = {
-  'GPTBot': 'https://openai.com/gptbot.json',
-  'OAI-SearchBot': 'https://openai.com/searchbot.json',
-  'ChatGPT-User': 'https://openai.com/chatgpt-user.json',
-  'PerplexityBot': 'https://www.perplexity.ai/perplexitybot.json',
-  'Perplexity-User': 'https://www.perplexity.ai/perplexity-user.json',
-  'Googlebot': 'https://developers.google.com/static/search/apis/ipranges/googlebot.json',
-  'Bingbot': 'https://www.bing.com/toolbox/bingbot.json'
+  'GPTBot': ['https://openai.com/gptbot.json'],
+  'OAI-SearchBot': ['https://openai.com/searchbot.json'],
+  'ChatGPT-User': ['https://openai.com/chatgpt-user.json'],
+  'OAI-AdsBot': ['https://openai.com/adsbot.json'],
+  'ClaudeBot': ANTHROPIC,
+  'Claude-User': ANTHROPIC,
+  'Claude-SearchBot': ANTHROPIC,
+  'PerplexityBot': ['https://www.perplexity.ai/perplexitybot.json', 'https://www.perplexity.com/perplexitybot.json'],
+  'Perplexity-User': ['https://www.perplexity.ai/perplexity-user.json', 'https://www.perplexity.com/perplexity-user.json'],
+  'Googlebot': RASTREADORES_GOOGLE,
+  'GoogleOther': RASTREADORES_GOOGLE,
+  'Google-Agent': GOOGLE.map(u => u + 'user-triggered-agents.json'),
+  'Bingbot': ['https://www.bing.com/toolbox/bingbot.json'],
+  'MistralAI-User': ['https://mistral.ai/mistralai-user-ips.json'],
+  'Amazonbot': ['https://amzndevresources.com/amazonbot/amazonbot-ip-addresses.json'],
+  'Amzn-SearchBot': ['https://amzndevresources.com/amazonbot/searchbot-ip-addresses.json'],
+  'Amzn-User': ['https://amzndevresources.com/amazonbot/amznuser-ip-addresses.json'],
+  'DuckAssistBot': ['https://duckduckgo.com/duckassistbot.json'],
+  'CCBot': ['https://index.commoncrawl.org/ccbot.json']
 };
-/** Verificación por DNS inverso + directo, el método que documentan Google, Bing y Apple. */
-const DNS = { 'Googlebot': /\.(googlebot|google)\.com$/, 'GoogleOther': /\.(googlebot|google)\.com$/, 'Bingbot': /\.search\.msn\.com$/, 'Applebot': /\.applebot\.apple\.com$/ };
+/** Verificación por DNS inverso y directo, el método que documentan Google, Bing, Apple y Common Crawl. */
+const DNS = {
+  'Googlebot': /\.(googlebot|google)\.com$/, 'GoogleOther': /\.(googlebot|google)\.com$/, 'Bingbot': /\.search\.msn\.com$/,
+  'Applebot': /\.applebot\.apple\.com$/, 'CCBot': /\.crawl\.commoncrawl\.org$/
+};
 
 const MESES = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
 const RE_COMBINED = /^(\S+) \S+ \S+ \[(\d{2})\/(\w{3})\/(\d{4}):(\d{2}):(\d{2}):(\d{2}) ([+-]\d{4})\] "(?:(\S+) (\S+)(?: \S+)?|[^"]*)" (\d{3}) (\S+)(?: "([^"]*)" "([^"]*)")?/;
@@ -84,45 +109,58 @@ const agenteDe = (ua) => {
 };
 
 /* ── Verificación de IP ── */
-function ipANumero(ip) {
-  if (ip.includes(':')) return null; // IPv6: se verifica por DNS o se deja sin verificar
-  const p = ip.split('.').map(Number);
-  return p.length === 4 && p.every(x => x >= 0 && x <= 255) ? ((p[0] << 24) >>> 0) + (p[1] << 16) + (p[2] << 8) + p[3] : null;
+/** Una IP como { bits, n }, o null si no lo es. Las IPv4 escritas como IPv6 (::ffff:1.2.3.4) cuentan como IPv4. */
+function leerIP(ip) {
+  const t = String(ip).trim().replace(/^::ffff:(?=\d+\.)/i, '');
+  if (net.isIPv4(t)) return { bits: 32, n: t.split('.').reduce((n, x) => n * 256n + BigInt(x), 0n) };
+  if (!net.isIPv6(t)) return null;
+  const [izq, der] = t.split('::');
+  const grupos = (x) => (x ? x.split(':') : []);
+  const a = grupos(izq), b = grupos(der);
+  const todos = der === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return todos.length === 8 && todos.every(g => /^[0-9a-f]{1,4}$/i.test(g)) ? { bits: 128, n: todos.reduce((n, g) => n * 65536n + BigInt('0x' + g), 0n) } : null;
 }
 function enRango(ip, cidr) {
-  const [base, bits] = cidr.split('/');
-  const a = ipANumero(ip), b = ipANumero(base);
-  if (a == null || b == null) return false;
-  const n = Number(bits);
-  const mascara = n === 0 ? 0 : (~0 << (32 - n)) >>> 0;
-  return ((a & mascara) >>> 0) === ((b & mascara) >>> 0);
+  const [base, prefijo] = cidr.split('/');
+  const a = leerIP(ip), b = leerIP(base);
+  if (!a || !b || a.bits !== b.bits) return false;
+  const resto = BigInt(a.bits - Number(prefijo ?? a.bits));
+  return a.n >> resto === b.n >> resto;
 }
-async function cargarRangos(tokens) {
+/** true o false si se puede saber; null si la empresa no publica rangos para ese tipo de IP. */
+function enRangos(ip, cidrs) {
+  const x = leerIP(ip);
+  const comparables = x ? cidrs.filter(c => (leerIP(c.split('/')[0]) || {}).bits === x.bits) : [];
+  return comparables.length ? comparables.some(c => enRango(ip, c)) : null;
+}
+async function cargarRangos(tokens, rangos) {
   const out = {};
   for (const t of tokens) {
-    if (!RANGOS[t]) continue;
-    const r = await pedir(RANGOS[t], { timeoutMs: 15000 });
-    if (r.status !== 200) continue;
-    try {
-      const d = JSON.parse(r.body);
-      out[t] = (d.prefixes || []).map(p => p.ipv4Prefix).filter(Boolean);
-    } catch { /* nada */ }
+    for (const url of rangos[t] || []) {
+      const r = await pedir(url, { timeoutMs: 15000 });
+      if (r.status !== 200) continue;
+      try {
+        const cidrs = (JSON.parse(r.body).prefixes || []).map(p => p.ipv4Prefix || p.ipv6Prefix).filter(Boolean);
+        if (cidrs.length) { out[t] = cidrs; break; }
+      } catch { /* no es el archivo esperado: se prueba la siguiente dirección */ }
+    }
   }
   return out;
 }
-async function verificarDNS(ip, re) {
+async function verificarDNS(ip, re, dns = dnsPromesas) {
+  const x = leerIP(ip);
+  if (!x) return null;
   try {
-    const nombres = await dns.reverse(ip);
-    const nombre = nombres.find(n => re.test(n));
+    const nombre = (await dns.reverse(ip)).find(n => re.test(n));
     if (!nombre) return false;
-    const directas = await dns.resolve(nombre);
-    return directas.includes(ip);
+    const directas = await (x.bits === 128 ? dns.resolve6(nombre) : dns.resolve4(nombre));
+    return directas.some(d => { const y = leerIP(d); return y && y.bits === x.bits && y.n === x.n; });
   } catch { return null; }
 }
 
 /**
  * @param {string[]} archivos rutas de registros
- * @param {object} op { verificar: bool, sitemap: [url], dominio, ahora }
+ * @param {object} op { verificar: bool, sitemap: [url], dominio, ahora, rangos: { token: [url] } }
  */
 async function analizarLogs(archivos, op = {}) {
   const hallazgos = [];
@@ -159,15 +197,15 @@ async function analizarLogs(archivos, op = {}) {
 
   // Verificación: ¿las visitas vienen de las IP de la empresa?
   if (op.verificar) {
-    const rangos = await cargarRangos([...porBot.keys()]);
+    const rangos = await cargarRangos([...porBot.keys()], op.rangos || RANGOS);
     for (const b of porBot.values()) {
       b.verificadas = 0; b.falsas = 0; b.sinVerificar = 0;
       const ipsUnicas = [...b.ips.keys()].slice(0, 200);
       for (const ip of ipsUnicas) {
         const n = b.ips.get(ip);
-        let ok = null;
-        if (rangos[b.token] && rangos[b.token].length) ok = rangos[b.token].some(c => enRango(ip, c));
-        else if (DNS[b.token]) ok = await verificarDNS(ip, DNS[b.token]);
+        let ok = rangos[b.token] ? enRangos(ip, rangos[b.token]) : null;
+        // Antes de decir que alguien suplanta al bot, segunda opinión por DNS si la empresa lo admite
+        if (ok !== true && DNS[b.token]) { const d = await verificarDNS(ip, DNS[b.token]); if (d !== null) ok = d; }
         if (ok === true) b.verificadas += n; else if (ok === false) b.falsas += n; else b.sinVerificar += n;
       }
     }
@@ -215,4 +253,4 @@ async function analizarLogs(archivos, op = {}) {
   return { hallazgos, datos: { archivos: archivos.length, lineas, validas, desde: desde && desde.toISOString(), hasta: hasta && hasta.toISOString(), dias, bots, otros: [...otros.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([nombre, visitas]) => ({ nombre, visitas })), verificado: !!op.verificar && conIP > 0, conIP: conIP > 0 } };
 }
 
-module.exports = { analizarLogs, parsearLinea, agenteDe, enRango, AGENTES };
+module.exports = { analizarLogs, parsearLinea, agenteDe, enRango, verificarDNS, AGENTES, RANGOS };

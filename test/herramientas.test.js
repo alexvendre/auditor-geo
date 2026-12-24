@@ -106,3 +106,20 @@ test('mcp: inicializa, lista herramientas y ejecuta una', { timeout: 8000 }, asy
   const ia = por[2].result.tools.find(t => t.name === 'visibilidad_ia').inputSchema.properties;
   assert.ok(ia.repeticiones && ia.pais && ia.ciudad);
 });
+
+test('mcp: repetir una petición vuelve a leer la web, no lo que leyó la primera vez', { timeout: 15000 }, async (t) => {
+  let robots = 'User-agent: GPTBot\nDisallow: /\n';
+  const s = require('node:http').createServer((q, r) => { r.setHeader('content-type', q.url === '/robots.txt' ? 'text/plain' : 'text/html'); r.end(q.url === '/robots.txt' ? robots : '<h1>Inicio</h1>'); });
+  await new Promise(ok => s.listen(0, '127.0.0.1', ok));
+  const p = spawn(process.execPath, [path.join(__dirname, '..', 'bin', 'mcp.js')], { stdio: ['pipe', 'pipe', 'ignore'] });
+  t.after(() => { p.kill(); s.close(); s.closeAllConnections(); });
+  let buf = '';
+  const llamar = (id) => new Promise(ok => {
+    const leer = (d) => { buf += d; const i = buf.indexOf('\n'); if (i < 0) return; p.stdout.off('data', leer); const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); ok(m.result.content[0].text); };
+    p.stdout.on('data', leer);
+    p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'auditar_web', arguments: { url: `http://127.0.0.1:${s.address().port}/` } } }) + '\n');
+  });
+  assert.match(await llamar(1), /bloquea rastreadores de entrenamiento/);
+  robots = 'User-agent: *\nAllow: /\n';
+  assert.ok(!/bloquea rastreadores de entrenamiento/.test(await llamar(2)));
+});

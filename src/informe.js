@@ -71,4 +71,7 @@ function construir(resultado) {
   return { ...resultado, grupos, resumen: resumen(grupos) };
 }
 
-module.exports = { construir, agrupar, ORDEN, NOMBRE_SEV };
+/** Lo que se guarda como JSON: es también lo que lee --comparar. */
+const aJSON = ({ meta, resumen, grupos, paginas, sitio, marca, ia, linkedin, registros, comparacion, avisos }) => ({ meta, resumen, grupos, paginas, sitio, marca, ia, linkedin, registros, comparacion, avisos });
+
+module.exports = { construir, agrupar, aJSON, ORDEN, NOMBRE_SEV };

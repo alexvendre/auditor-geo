@@ -13,6 +13,7 @@ const { auditoriaCompleta } = require('../src/completa');
 const { construir } = require('../src/informe');
 const { markdown } = require('../src/report/markdown');
 const G = require('../src/generar');
+const { limpiarCache } = require('../src/http');
 const VERSION = require('../package.json').version;
 
 const HERRAMIENTAS = [
@@ -98,6 +99,7 @@ async function ejecutar(nombre, a) {
     return markdown(construir(r));
   }
   if (nombre === 'generar_borrador') {
+    limpiarCache();
     const r = a.que === 'llms' ? await G.generarLlms(a.url) : a.que === 'robots' ? await G.generarRobots(a.url) : await G.generarSchema(a.url, a.tipo);
     return r.texto + '\n\n(Borrador: revísalo antes de publicarlo.)';
   }

@@ -23,6 +23,8 @@ repositorio y se usan igual que en la 1.0.0.
 - Comparación con una auditoría anterior (`--comparar`).
 - Generadores de llms.txt, robots.txt y JSON-LD (`auditor-geo generar`).
 - Servidor MCP (`bin/mcp.js`) para usarlo desde Claude u otros asistentes.
+- Panel local (`auditor-geo panel`): la auditoría desde el navegador, sin terminal. Enseña en directo lo
+  que va haciendo y, si repites una web, qué se ha resuelto. Solo escucha en tu ordenador.
 
 **Se corrige en los dos originales**
 - `auditor-geo.js` decía «robots.txt permite a los rastreadores de IA» con la web cerrada a todos

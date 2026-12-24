@@ -21,7 +21,7 @@ const OPCIONES = {
   // Informe. Un patrón es un valor opcional: solo se toma si lo que sigue tiene esa forma
   html: /\.html?$/i, md: /\.(md|markdown)$/i, json: /\.json$/i,
   autor: TEXTO, empresa: TEXTO, comparar: TEXTO, detalle: SI, 'sin-color': SI, 'falla-en': ['critico', 'alto', 'medio', 'bajo', 'nunca'],
-  proyecto: TEXTO, ayuda: SI, help: SI, version: SI
+  proyecto: TEXTO, puerto: NUMERO, ayuda: SI, help: SI, version: SI
 };
 
 /** Cambios de una letra que separan dos palabras (Levenshtein). */

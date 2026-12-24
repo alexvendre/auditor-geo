@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { auditoriaCompleta } = require('../src/completa');
-const { construir, ORDEN } = require('../src/informe');
+const { construir, aJSON, ORDEN } = require('../src/informe');
 const { terminal } = require('../src/report/terminal');
 const { html } = require('../src/report/html');
 const { markdown } = require('../src/report/markdown');
@@ -26,6 +26,7 @@ Uso
   auditor-geo ia --marca "Nombre" [...]           Visibilidad en ChatGPT, Claude, Perplexity y Gemini
   auditor-geo generar <llms|robots|schema> <url>  Borrador del arreglo (llms.txt, bloque de robots.txt, JSON-LD)
   auditor-geo logs <access.log ...> [--url d]     Qué bots (de IA y buscadores) visitan la web de verdad
+  auditor-geo panel [--puerto 7357]               Lo mismo sin terminal: se abre en el navegador, solo en tu ordenador
 
 Web
   --sitio                Audita el sitio entero (sitemap + enlaces internos)
@@ -149,7 +150,7 @@ async function generar(op) {
   let op;
   try { op = leerOpciones(process.argv.slice(2)); } catch (e) { mal(e.message); }
   if (op.version) { console.log(require('../package.json').version); return; }
-  const sub = ['completa', 'linkedin', 'ia', 'generar', 'logs'].includes(op._[0]) ? op._.shift() : 'web';
+  const sub = ['completa', 'linkedin', 'ia', 'generar', 'logs', 'panel'].includes(op._[0]) ? op._.shift() : 'web';
   if (sub === 'generar') return generar(op);
   if (op.help || op.ayuda || (sub === 'web' && !op._.length) || (sub === 'completa' && !op.proyecto)) {
     console.log(AYUDA);
@@ -157,6 +158,14 @@ async function generar(op) {
   }
   const sobran = op._.slice(sub === 'web' ? 1 : 0);
   if (sobran.length && sub !== 'logs') mal(sub === 'web' ? `Solo se audita una web cada vez: sobra ${sobran.join(' ')}` : `«${sobran.join(' ')}» sobra en auditor-geo ${sub}`);
+  if (sub === 'panel') {
+    const puerto = op.puerto ? Number(op.puerto) : undefined;
+    try {
+      const { url } = await require('../src/panel').crearPanel({ puerto });
+      console.log(`Panel abierto. Ábrelo en el navegador:\n\n  ${url}\n\nSolo funciona en este ordenador. Para cerrarlo, pulsa Ctrl+C.`);
+    } catch (e) { mal(e.code === 'EADDRINUSE' ? 'Ese puerto ya está en uso (¿otro panel abierto?). Prueba con --puerto 7358' : e.message); }
+    return;
+  }
 
   let proyecto;
   try {
@@ -200,7 +209,7 @@ async function generar(op) {
   if (op.autor) cfgInforme.autor = op.autor;
   if (op.empresa) cfgInforme.empresa = op.empresa;
 
-  const salida = { meta: inf.meta, resumen: inf.resumen, grupos: inf.grupos, paginas: inf.paginas, sitio: inf.sitio, marca: inf.marca, ia: inf.ia, linkedin: inf.linkedin, registros: inf.registros, comparacion: inf.comparacion, avisos: inf.avisos };
+  const salida = aJSON(inf);
   if (jsonStdout) console.log(JSON.stringify(salida, null, 2));
   else {
     console.log(terminal(inf, { color, detalle: !!op.detalle }));

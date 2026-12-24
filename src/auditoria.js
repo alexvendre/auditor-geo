@@ -5,7 +5,7 @@
  * enlaces rotos, profundidad, coherencia).
  */
 
-const { pedir, enParalelo, UA_NAVEGADOR, estadisticas } = require('./http');
+const { pedir, enParalelo, limpiarCache, UA_NAVEGADOR, estadisticas } = require('./http');
 const { analizar, contarPalabras } = require('./html');
 const { auditarPagina, normalizarTexto } = require('./checks/pagina');
 const { tipoRutaLegal, esPaginacion } = require('./util/texto');
@@ -81,7 +81,7 @@ async function auditar(urlEntrada, op = {}) {
     hallazgos.push({ id, area: e.area, severidad, url, detalle, evidencia });
   };
 
-  estadisticas.limitadas = 0; estadisticas.fallidas = 0;
+  limpiarCache(); // el panel y el servidor MCP siguen abiertos: cada auditoría lee la web de nuevo
   let inicial = /^https?:\/\//i.test(urlEntrada) ? urlEntrada : 'https://' + urlEntrada;
   try { inicial = new URL(inicial).href; } catch { const err = new Error(`La dirección «${urlEntrada}» no es válida`); err.codigo = 'SIN_ACCESO'; throw err; }
   progreso('Leyendo la página de entrada');
@@ -105,7 +105,7 @@ async function auditar(urlEntrada, op = {}) {
   const politica = S.politicaIA(rob, rutasMuestra, hs);
 
   let acceso = null;
-  if (op.bots !== false) { progreso('Probando el acceso real de los bots de IA'); acceso = await S.accesoBots(portada.finalUrl, politica, hs); }
+  if (op.bots !== false) { progreso('Probando el acceso real de los bots de IA'); acceso = await S.accesoBots(portada.finalUrl, politica, hs, progreso); }
   progreso('llms.txt, versiones del dominio y páginas de error');
   const llms = await S.llms(origen, hs);
   await S.versionesParaAgentes(origen, hs);
@@ -261,7 +261,7 @@ async function auditar(urlEntrada, op = {}) {
     sitio: {
       robots: { existe: rob.existe, sitemaps: rob.parsed.sitemaps, senales: rob.parsed.senales },
       bots: politica.map(b => ({ token: b.token, empresa: b.empresa, tipo: b.tipo, producto: b.producto, permitido: b.permitido, bloqueadoEn: b.bloqueadas })),
-      acceso: acceso ? { googlebot: acceso.google, cloudflare: acceso.cloudflare, pruebas: acceso.pruebas.map(p => ({ token: p.bot.token, status: p.status, bloqueado: p.bloqueado })) } : null,
+      acceso: acceso ? { googlebot: acceso.google, googlebotPasa: acceso.googlePasa, cloudflare: acceso.cloudflare, pruebas: acceso.pruebas.map(p => ({ token: p.bot.token, status: p.status, bloqueado: p.bloqueado })) } : null,
       sitemap: { archivos: sm.archivos, urls: sm.urls.length },
       llms: !!llms, psi
     },

@@ -79,12 +79,13 @@ function politicaIA(rob, rutas, h) {
  * Googlebot y con un navegador. Es la comprobación que distingue un bloqueo real
  * de la verificación de IP del alojamiento.
  */
-async function accesoBots(url, politica, h) {
+async function accesoBots(url, politica, h, progreso = () => {}) {
   const nav = await pedir(url, { ua: UA_NAVEGADOR });
   const google = await pedir(url, { ua: R.GOOGLEBOT, usarCache: false, reintentos: 0 });
   const bots = R.BOTS_IA.filter(b => b.ua && politica.find(p => p.token === b.token)?.permitido);
   const probar = async (b) => {
     const r = await pedir(url, { ua: b.ua, usarCache: false, reintentos: 0 });
+    progreso(`${b.token}: ${r.status || 'sin respuesta'}`);
     const desafio = r.status === 200 && RE_DESAFIO.test(r.body.slice(0, 5000)) && !RE_DESAFIO.test(nav.body.slice(0, 5000));
     return { bot: b, status: r.status, bloqueado: [401, 403, 406, 429, 451, 503].includes(r.status) || r.status === 0 || desafio, desafio };
   };
@@ -106,12 +107,12 @@ async function accesoBots(url, politica, h) {
   const googlePasa = google.status === 200 && !(RE_DESAFIO.test(google.body.slice(0, 5000)) && !RE_DESAFIO.test(nav.body.slice(0, 5000)));
   const cloudflare = /cloudflare/i.test(nav.headers.get('server') || '') || !!nav.headers.get('cf-ray');
 
-  if (!bloqueados.length) { if (inconclusos.length < pruebas.length) h('ia-acceso-ok', 'ok', resumen); return { pruebas, google: google.status, cloudflare }; }
+  if (!bloqueados.length) { if (inconclusos.length < pruebas.length) h('ia-acceso-ok', 'ok', resumen); return { pruebas, google: google.status, googlePasa, cloudflare }; }
 
   if (!googlePasa) {
     h('ia-acceso-falso-positivo', 'ok', `Bots de IA: ${resumen} · Googlebot simulado: ${google.status} · Navegador: ${nav.status}. ` +
       'El servidor rechaza a cualquiera que diga ser un bot desde una IP que no le corresponde.');
-    return { pruebas, google: google.status, cloudflare };
+    return { pruebas, google: google.status, googlePasa, cloudflare };
   }
 
   const importantes = bloqueados.filter(p => ['busqueda', 'usuario'].includes(p.bot.tipo));
@@ -119,7 +120,7 @@ async function accesoBots(url, politica, h) {
   const detalle = `Bloqueados: ${bloqueados.map(p => `${p.bot.token} ${p.status}${p.desafio ? ' (página de desafío)' : ''}`).join(', ')} · Googlebot simulado: ${google.status}. ` +
     'Nota: la prueba se hace desde la IP del auditor; un bloqueo por user-agent es casi seguro, uno por IP no se puede descartar ni confirmar desde fuera.';
   h(cloudflare ? 'ia-acceso-cloudflare' : 'ia-acceso-bloqueado', sev, detalle);
-  return { pruebas, google: google.status, cloudflare };
+  return { pruebas, google: google.status, googlePasa, cloudflare };
 }
 
 async function llms(origen, h) {

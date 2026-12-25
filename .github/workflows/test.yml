@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -16,3 +19,28 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - name: La CLI arranca y muestra la ayuda
+        run: node bin/auditor.js --help
+
+  paquete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Una web de prueba
+        run: |
+          mkdir web && echo '<!doctype html><html lang="es"><head><title>Taller de prueba</title></head><body><h1>Taller</h1></body></html>' > web/index.html
+          python3 -m http.server 8080 --directory web > /dev/null 2>&1 &
+      - name: La acción de GitHub funciona
+        id: auditoria
+        uses: ./
+        with:
+          url: http://127.0.0.1:8080/
+          falla-en: nunca
+      - run: test -s "${{ steps.auditoria.outputs.html }}" && test -s "${{ steps.auditoria.outputs.json }}"
+      - name: El paquete instalado lleva todo lo que necesita
+        run: |
+          npm install --global --silent "./$(npm pack --silent)"
+          cd "$(mktemp -d)"
+          auditor-geo --version
+          auditor-geo http://127.0.0.1:8080/ --falla-en nunca --html > /dev/null && ls informe-*.html
+          auditor-geo panel --puerto 8081 & sleep 2 && curl --fail --silent http://127.0.0.1:8081/ | grep --quiet 'Radar'

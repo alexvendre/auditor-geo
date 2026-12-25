@@ -1,0 +1,43 @@
+{
+  "_comentario": "Auditoría completa. Ejecuta: auditor-geo completa --proyecto ejemplos/proyecto.ejemplo.json. Todas las secciones son opcionales y las rutas son relativas a este archivo.",
+
+  "web": {
+    "url": "https://tudominio.com",
+    "sitio": true,
+    "max": 200,
+    "render": false,
+    "psi": false,
+    "reglas": "config.ejemplo.json"
+  },
+
+  "marca": {
+    "nombre": "Nombre exacto de la marca o de la persona",
+    "alias": ["Otra forma de escribirla"],
+    "perfiles": ["https://www.linkedin.com/in/tu-perfil/", "https://github.com/tu-usuario"],
+    "linkedin": "https://www.linkedin.com/in/tu-perfil/",
+    "wikidata": true
+  },
+
+  "ia": {
+    "_hoja": "Gratis. Crea la hoja con: auditor-geo ia --hoja hoja-ia.txt --marca ... --consultas consultas.ejemplo.txt. Rellénala y pon aquí su ruta.",
+    "hoja": null,
+    "historial": "../historial/ia.jsonl"
+  },
+
+  "linkedin": {
+    "_ssi": "Solo si tu cuenta aún lo muestra en linkedin.com/sales/ssi: \"18.5,12,15,20,8,12\" (cuatro pilares y, opcional, tu top % en sector y en red).",
+    "ssi": null,
+    "_exportacion": "El ZIP de Ajustes > Privacidad de datos > Obtener una copia de tus datos. Espera a la segunda entrega (hasta 48 horas), que es la que trae la actividad.",
+    "exportacion": null,
+    "checklist": "linkedin-checklist.json",
+    "historial": "../historial/ssi.jsonl",
+    "perfil": "https://www.linkedin.com/in/tu-perfil/"
+  },
+
+  "informe": {
+    "html": "../informes/auditoria.html",
+    "json": "../informes/auditoria.json",
+    "autor": "Tu nombre",
+    "empresa": "Tu marca"
+  }
+}

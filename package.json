@@ -1,22 +1,29 @@
 {
   "name": "auditor-geo",
-  "version": "1.0.0",
-  "description": "Dos auditores en Node, sin dependencias: uno de GEO y AEO (si una IA puede citarte) y otro de salud técnica y coherencia de un sitio entero desde su sitemap.",
+  "version": "2.0.0",
+  "description": "Auditoría SEO, GEO y AEO de webs y marcas, de código abierto: rastreo, indexación, datos estructurados, rastreadores de IA, respuestas directas, entidad, visibilidad en asistentes de IA y LinkedIn. Sin dependencias obligatorias.",
   "license": "MIT",
   "author": "Alex Vendrell Torres (https://alexvendrell.com)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/alexvendre/auditor-geo.git"
+    "url": "git+https://github.com/alexvendre/auditor-geo.git"
   },
+  "homepage": "https://alexvendrell.com/proyectos/auditor-geo/",
+  "bugs": "https://github.com/alexvendre/auditor-geo/issues",
   "type": "commonjs",
+  "main": "src/auditoria.js",
   "bin": {
-    "auditor-geo": "auditor-geo.js",
+    "auditor-geo": "bin/auditor.js",
+    "auditor-geo-mcp": "bin/mcp.js",
     "auditor-web": "auditor-web.js"
   },
+  "files": ["bin", "src", "ejemplos", "auditor-geo.js", "auditor-web.js", "README-auditor-web.md", "CHANGELOG.md"],
   "scripts": {
-    "test": "node --test test/smoke.test.mjs"
+    "test": "node --test",
+    "auditar": "node bin/auditor.js"
   },
   "engines": {
     "node": ">=18"
-  }
+  },
+  "keywords": ["seo", "geo", "aeo", "auditoria", "llms.txt", "robots.txt", "schema.org", "ai-crawlers", "mcp"]
 }

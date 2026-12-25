@@ -1,0 +1,75 @@
+name: auditor-geo
+description: Auditoría SEO, GEO y AEO de una web. Deja el informe en el resumen del trabajo y falla si encuentra problemas del nivel que elijas.
+author: Alex Vendrell Torres
+branding:
+  icon: search
+  color: green
+
+inputs:
+  url:
+    description: Web que se audita
+    required: true
+  sitio:
+    description: true para rastrear el sitio entero y no solo esa página
+    default: 'false'
+  max:
+    description: Máximo de páginas cuando se rastrea el sitio entero
+    default: '50'
+  marca:
+    description: Nombre exacto de la marca o la persona (opcional)
+    default: ''
+  config:
+    description: Ruta de un archivo con reglas propias del sitio (opcional, ver ejemplos/)
+    default: ''
+  falla-en:
+    description: Nivel desde el que falla el trabajo (critico, alto, medio, bajo o nunca)
+    default: 'alto'
+  carpeta:
+    description: Carpeta donde se guardan los informes
+    default: 'auditor-geo'
+
+outputs:
+  html:
+    description: Ruta del informe HTML
+    value: ${{ steps.auditar.outputs.html }}
+  md:
+    description: Ruta del informe Markdown
+    value: ${{ steps.auditar.outputs.md }}
+  json:
+    description: Ruta de los datos en JSON (sirve para --comparar)
+    value: ${{ steps.auditar.outputs.json }}
+
+runs:
+  using: composite
+  steps:
+    - id: auditar
+      shell: bash
+      env:
+        URL: ${{ inputs.url }}
+        SITIO: ${{ inputs.sitio }}
+        MAX: ${{ inputs.max }}
+        MARCA: ${{ inputs.marca }}
+        CONFIG: ${{ inputs.config }}
+        FALLA_EN: ${{ inputs.falla-en }}
+        CARPETA: ${{ inputs.carpeta }}
+      run: |
+        opciones=(--max "$MAX" --falla-en "$FALLA_EN" --sin-color)
+        if [ "$SITIO" = true ]; then opciones+=(--sitio); fi
+        if [ -n "$MARCA" ]; then opciones+=(--marca "$MARCA"); fi
+        if [ -n "$CONFIG" ]; then opciones+=(--config "$CONFIG"); fi
+        for tipo in html md json; do
+          opciones+=("--$tipo" "$CARPETA/informe.$tipo")
+          echo "$tipo=$CARPETA/informe.$tipo" >> "$GITHUB_OUTPUT"
+        done
+        mkdir -p "$CARPETA"
+        codigo=0
+        node "$GITHUB_ACTION_PATH/bin/auditor.js" "$URL" "${opciones[@]}" 2> "$CARPETA/errores.txt" || codigo=$?
+        cat "$CARPETA/errores.txt" >&2
+        # GitHub admite 1 MB por resumen: si el informe es mayor, se corta y queda entero en la carpeta
+        if [ -s "$CARPETA/informe.md" ]; then
+          head -c 900000 "$CARPETA/informe.md" >> "$GITHUB_STEP_SUMMARY"
+        else
+          { echo '**auditor-geo no ha podido terminar**'; echo; cat "$CARPETA/errores.txt"; } >> "$GITHUB_STEP_SUMMARY"
+        fi
+        rm -f "$CARPETA/errores.txt"
+        exit "$codigo"

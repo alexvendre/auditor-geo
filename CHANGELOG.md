@@ -19,14 +19,15 @@ repositorio y se usan igual que en la 1.0.0.
 - LinkedIn: perfil y actividad mes a mes desde la exportación oficial, procesada en local, lista de
   comprobación y Social Selling Index si la cuenta aún lo muestra.
 - Rastreo real a partir de los registros del servidor (`auditor-geo logs`), con verificación por
-  IPv4, IPv6 y DNS inverso.
+  IPv4, IPv6 y DNS inverso. Separa los 429 de los errores, avisa si un bot se gasta en direcciones
+  técnicas y no saca conclusiones de un registro al que le faltan días.
 - Comparación con una auditoría anterior (`--comparar`).
 - Generadores de llms.txt, robots.txt y JSON-LD (`auditor-geo generar`).
 - Servidor MCP (`bin/mcp.js`) para usarlo desde Claude u otros asistentes.
 - Panel local (`auditor-geo panel`): la auditoría desde el navegador, sin terminal. Enseña en directo lo
   que va haciendo y, si repites una web, qué se ha resuelto. Solo escucha en tu ordenador.
 - Acción de GitHub (`action.yml`) para auditar la web en cada despliegue.
-- [Lista de las 190 comprobaciones](docs/comprobaciones.md) con la fuente en que se apoya cada una.
+- [Lista de las 192 comprobaciones](docs/comprobaciones.md) con la fuente en que se apoya cada una.
 
 **Se corrige en los dos originales**
 - `auditor-geo.js` decía «robots.txt permite a los rastreadores de IA» con la web cerrada a todos

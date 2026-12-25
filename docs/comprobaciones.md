@@ -1,13 +1,13 @@
 <!-- Generado con «node scripts/comprobaciones.js». No se edita a mano. -->
 # Qué comprueba auditor-geo y en qué se apoya
 
-190 comprobaciones. No todo lo que se dice del SEO o del GEO tiene la misma solidez, así que cada
+192 comprobaciones. No todo lo que se dice del SEO o del GEO tiene la misma solidez, así que cada
 una declara de dónde sale. Fuentes consultadas el 2026-12-24, en parte a través de los extractos del
 buscador. Si alguna ya no dice lo mismo, abre una incidencia.
 
 | En qué se apoya | Qué significa | Comprobaciones |
 |---|---|---|
-| **Hecho comprobado** | Se ve en la propia web o en los datos medidos. | 39 |
+| **Hecho comprobado** | Se ve en la propia web o en los datos medidos. | 41 |
 | **Norma o estándar** | Lo fija una ley, un RFC, el W3C o el propio vocabulario. | 13 |
 | **Documentación oficial** | Lo documenta el buscador o la empresa del asistente. | 81 |
 | **Estudio publicado** | Lo ha medido un tercero: orienta, pero no prueba la causa ni vale para siempre. | 5 |
@@ -64,7 +64,7 @@ el arreglo de cada una están en [`src/catalogo.js`](../src/catalogo.js).
 | noarchive o nocache limitan tu presencia en Copilot<br>`bing-noarchive` | Documentación oficial | [Microsoft: Etiquetas robots que admite Bing](https://www.bing.com/webmasters/help/robots-meta-tags-and-attributes-that-bing-supports-5198d240)<br>[Microsoft: Preferencias de IA en Bing](https://www.bing.com/webmasters/help/new-ai-preferences-2t1cc16d) |
 | El servidor bloquea a los bots de IA<br>`ia-acceso-bloqueado` | Hecho comprobado | [OpenAI: Rastreadores de OpenAI](https://developers.openai.com/api/docs/bots) |
 | Cloudflare podría estar bloqueando los bots de IA<br>`ia-acceso-cloudflare` | Documentación oficial | [Cloudflare: Opciones para el tráfico de IA](https://developers.cloudflare.com/changelog/post/2026-07-01-ai-traffic-options/) |
-| Sin bloqueo real de IA (falso positivo descartado)<br>`ia-acceso-falso-positivo` | Hecho comprobado | — |
+| El alojamiento verifica a los bots: desde fuera no se sabe si los reales entran<br>`ia-acceso-falso-positivo` | Hecho comprobado | — |
 | No se pudo comprobar el acceso de algunos bots<br>`ia-acceso-limitado` | Hecho comprobado | — |
 | El contenido depende de JavaScript<br>`ia-depende-js` | Estudio publicado | [Vercel: Los rastreadores de IA no ejecutan JavaScript (dic. 2024)](https://vercel.com/blog/the-rise-of-the-ai-crawler)<br>[searchVIU: Rastreadores de IA y JavaScript](https://www.searchviu.com/en/guides/ai-crawlers-javascript-rendering/) |
 | Gran parte del texto solo aparece tras ejecutar JavaScript<br>`ia-render-diferencia` | Estudio publicado | [Vercel: Los rastreadores de IA no ejecutan JavaScript (dic. 2024)](https://vercel.com/blog/the-rise-of-the-ai-crawler)<br>[searchVIU: Rastreadores de IA y JavaScript](https://www.searchviu.com/en/guides/ai-crawlers-javascript-rendering/) |
@@ -278,6 +278,8 @@ el arreglo de cada una están en [`src/catalogo.js`](../src/catalogo.js).
 |---|---|---|
 | Ningún rastreador de IA visita la web<br>`logs-sin-bots-ia` | Hecho comprobado | — |
 | Un rastreador recibe muchas respuestas de error<br>`logs-bot-errores` | Hecho comprobado | [Google: Códigos de estado HTTP y rastreo](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes) |
+| El servidor limita las peticiones de un rastreador (429)<br>`logs-bot-limitado` | Hecho comprobado | [Google: Códigos de estado HTTP y rastreo](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes) |
+| Un bot gasta buena parte de sus visitas en direcciones técnicas<br>`logs-urls-tecnicas` | Hecho comprobado | — |
 | Visitas que se hacen pasar por un bot conocido<br>`logs-suplantacion` | Hecho comprobado | — |
 | Páginas del sitemap que ningún bot de búsqueda ha visitado<br>`logs-paginas-sin-visitar` | Hecho comprobado | — |
 | Solo llegan bots de entrenamiento<br>`logs-solo-entrenamiento` | Hecho comprobado | [OpenAI: Rastreadores de OpenAI](https://developers.openai.com/api/docs/bots)<br>[Anthropic: Rastreadores de Anthropic](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler) |

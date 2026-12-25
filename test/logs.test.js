@@ -137,3 +137,45 @@ test('logs: el informe explica cada tipo de agente en lugar de enseñar el códi
   const pagina = require('../src/report/html').html(inf);
   assert.match(pagina, /OAI-AdsBot<\/strong><br><span class="dim">Revisión de anuncios</);
 });
+
+const analizarLineas = async (lineas, op) => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'logs-')), 'access.log');
+  fs.writeFileSync(f, lineas.join('\n'));
+  return L.analizarLogs([f], op);
+};
+const hallazgo = (r, id) => r.hallazgos.find(x => x.id === id);
+
+test('logs: con días sin datos, una página sin visitas no se marca como problema', async () => {
+  const dias = [1, 2, 28];
+  const r = await analizarLineas(dias.flatMap(d => [linea('1.1.1.1', d, '/', 200, UA.google), linea('5.5.5.5', d, '/', 200, UA.persona)]),
+    { sitemap: ['https://d.com/', 'https://d.com/a/', 'https://d.com/b/', 'https://d.com/c/'] });
+  const x = hallazgo(r, 'logs-paginas-sin-visitar');
+  assert.equal(x.severidad, 'info');
+  assert.match(x.detalle, /3 de 28 días/);
+});
+
+test('logs: los 429 van aparte de los errores y no se afirma que el bot los recibiera', async () => {
+  const r = await analizarLineas([
+    ...Array.from({ length: 6 }, (_, i) => linea('1.1.1.1', 1 + i, '/a/', 200, UA.google)),
+    ...Array.from({ length: 4 }, (_, i) => linea('1.1.1.1', 1 + i, '/b/', 429, UA.google)),
+    linea('1.1.1.1', 7, '/robots.txt', 429, UA.google)
+  ]);
+  const x = hallazgo(r, 'logs-bot-limitado');
+  assert.equal(x.severidad, 'medio');
+  assert.match(x.detalle, /Googlebot: 5 de 11/);
+  assert.match(x.detalle, /robots\.txt/);
+  assert.match(require('../src/catalogo').entrada('logs-bot-limitado').porque, /caché/);
+  assert.equal(hallazgo(r, 'logs-bot-errores'), undefined);
+});
+
+test('logs: avisa si un bot gasta sus visitas en direcciones técnicas', async () => {
+  const tecnicas = ['/wp-json/oembed/1.0/embed?url=x', '/wp-json/wp/v2/posts/1', '/blog/feed/', '/wp-json/wp/v2/posts/2', '/feed/'];
+  const r = await analizarLineas([
+    ...tecnicas.map((u, i) => linea('1.1.1.1', 1 + i, u, 200, UA.oai)),
+    ...['/', '/a/', '/b/', '/c/', '/foto.jpg'].map((u, i) => linea('1.1.1.1', 1 + i, u, 200, UA.oai)),
+    linea('2.2.2.2', 3, '/', 200, UA.google)
+  ]);
+  const x = r.hallazgos.filter(h => h.id === 'logs-urls-tecnicas');
+  assert.equal(x.length, 1);
+  assert.match(x[0].detalle, /OAI-SearchBot: 5 de 9/);
+});

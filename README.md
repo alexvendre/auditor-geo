@@ -59,7 +59,7 @@ Acceso
 | **LinkedIn** | ¿Qué falla en tu perfil y cómo evoluciona tu actividad? | Exportación oficial de datos de la cuenta, lista de comprobación y SSI si lo tienes |
 | **Rastreo real** | ¿Qué bots visitan de verdad la web y qué reciben? | Registros de acceso del servidor, con verificación de IP |
 
-Son 190 comprobaciones y **cada una dice en qué se apoya**: una norma, la documentación de un
+Son 192 comprobaciones y **cada una dice en qué se apoya**: una norma, la documentación de un
 buscador, un estudio, la práctica del sector o un criterio propio. Está la
 [lista completa con sus fuentes](docs/comprobaciones.md).
 
@@ -276,6 +276,10 @@ buscadores) muestra:
 - con `--verificar-ip`, si las visitas vienen de las IP que publican OpenAI, Anthropic, Perplexity,
   Google, Bing, Amazon, Mistral, DuckDuckGo y Common Crawl (o por DNS inverso), para separar el bot
   real de quien se hace pasar por él.
+
+Los 429 («demasiadas peticiones») van en un aviso propio. Si tu alojamiento tiene una caché delante,
+el registro puede anotar ese error en la renovación interna mientras el visitante recibe la copia
+guardada con un 200. El informe lo cuenta sin asegurar que el bot se quedara fuera.
 
 Admite Combined Log Format (Apache, Nginx), JSON por línea (incluida la exportación de registros
 de WordPress.com) y archivos `.gz`. Las IP nunca aparecen en el informe.

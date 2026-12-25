@@ -296,6 +296,8 @@ const RESPALDO = {
 
   'logs-sin-bots-ia': 'hecho',
   'logs-bot-errores': 'hecho google-estados',
+  'logs-bot-limitado': 'hecho google-estados',
+  'logs-urls-tecnicas': 'hecho',
   'logs-suplantacion': 'hecho',
   'logs-paginas-sin-visitar': 'hecho',
   'logs-solo-entrenamiento': 'hecho openai anthropic'

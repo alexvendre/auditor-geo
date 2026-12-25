@@ -45,6 +45,11 @@ test('falso positivo: el servidor rechaza a cualquier bot, también a Googlebot'
     const r = await auditar(s.url + '/');
     assert.ok(ids(r).includes('ia-acceso-falso-positivo'));
     assert.ok(!ids(r).includes('ia-acceso-bloqueado'));
+    // Desde fuera no se sabe si los bots reales entran: no puede darse por correcto
+    assert.equal(de(r, 'ia-acceso-falso-positivo')[0].severidad, 'info');
+    const e = require('../src/catalogo').entrada('ia-acceso-falso-positivo');
+    assert.doesNotMatch(e.porque + e.arreglo, /bots reales pasan|No requiere acción/);
+    assert.match(e.arreglo, /registros/);
   } finally { s.cerrar(); }
 });
 

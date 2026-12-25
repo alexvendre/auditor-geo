@@ -102,6 +102,10 @@ function leerArchivo(ruta) {
   return texto.split(/\r?\n/);
 }
 
+/** Direcciones pensadas para programas, no para leer contenido: API REST, oEmbed, XML-RPC y feeds. */
+const RE_TECNICA = /^\/(?:wp-json|xmlrpc\.php)(?:[/?]|$)|[?&]rest_route=|\/feed\/?(?:\?|$)/i;
+const RE_RECURSO = /\.(?:jpe?g|png|gif|webp|avif|svg|ico|css|js|woff2?|ttf|mp4|webm|pdf)(?:\?|$)/i;
+
 const agenteDe = (ua) => {
   const u = (ua || '').toLowerCase();
   // El token más largo primero: «Claude-SearchBot» antes que «ClaudeBot», «GoogleOther» antes que «Googlebot»
@@ -168,6 +172,7 @@ async function analizarLogs(archivos, op = {}) {
   const porBot = new Map();
   let lineas = 0, validas = 0, desde = null, hasta = null, conIP = 0;
   const otros = new Map();
+  const diasVistos = new Set();
 
   for (const a of archivos) {
     for (const linea of leerArchivo(a)) {
@@ -177,6 +182,7 @@ async function analizarLogs(archivos, op = {}) {
       if (!r) continue;
       validas++;
       if (r.ip) conIP++;
+      if (r.fecha) diasVistos.add(Math.floor(r.fecha / 864e5));
       if (r.fecha) { if (!desde || r.fecha < desde) desde = r.fecha; if (!hasta || r.fecha > hasta) hasta = r.fecha; }
       const ag = agenteDe(r.ua);
       if (!ag) {
@@ -189,6 +195,7 @@ async function analizarLogs(archivos, op = {}) {
       b.visitas++;
       if (r.ruta) { const k = r.ruta.split('#')[0]; b.rutas.set(k, (b.rutas.get(k) || 0) + 1); }
       if (r.status) { b.estados[`${String(r.status)[0]}xx`] = (b.estados[`${String(r.status)[0]}xx`] || 0) + 1; b.codigos[r.status] = (b.codigos[r.status] || 0) + 1; }
+      if (r.status === 429 && /^\/robots\.txt(?:\?|$)/.test(r.ruta || '')) b.limitadasRobots = (b.limitadasRobots || 0) + 1;
       if (r.ip) b.ips.set(r.ip, (b.ips.get(r.ip) || 0) + 1);
       if (r.fecha) { if (!b.primera || r.fecha < b.primera) b.primera = r.fecha; if (!b.ultima || r.fecha > b.ultima) b.ultima = r.fecha; }
     }
@@ -213,7 +220,7 @@ async function analizarLogs(archivos, op = {}) {
 
   const dias = desde && hasta ? Math.max(1, Math.round((hasta - desde) / 864e5)) : null;
   const bots = [...porBot.values()].sort((a, b) => b.visitas - a.visitas).map(b => ({
-    token: b.token, tipo: b.tipo, empresa: b.empresa, visitas: b.visitas, paginas: b.rutas.size, estados: b.estados, codigos: b.codigos,
+    token: b.token, tipo: b.tipo, empresa: b.empresa, visitas: b.visitas, paginas: b.rutas.size, estados: b.estados, codigos: b.codigos, limitadasRobots: b.limitadasRobots || 0,
     primera: b.primera && b.primera.toISOString(), ultima: b.ultima && b.ultima.toISOString(),
     top: [...b.rutas.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([ruta, n]) => ({ ruta, n })),
     verificadas: b.verificadas ?? null, falsas: b.falsas ?? null, sinVerificar: b.sinVerificar ?? null, rutas: b.rutas
@@ -227,12 +234,21 @@ async function analizarLogs(archivos, op = {}) {
   else h('logs-bots-ia', 'ok', ia.map(b => `${b.token}: ${b.visitas} visitas a ${b.paginas} páginas`).join(' · ') + ` (${periodo})`);
 
   for (const b of bots) {
-    const errores = (b.estados['4xx'] || 0) + (b.estados['5xx'] || 0);
+    const limitadas = b.codigos[429] || 0; // aparte: con una caché delante puede no haberlas recibido el bot
+    const errores = (b.estados['4xx'] || 0) + (b.estados['5xx'] || 0) - limitadas;
     const reales = b.falsas != null ? b.visitas - b.falsas : b.visitas;
     if (reales >= 5 && errores / b.visitas >= 0.1) {
-      const cods = Object.entries(b.codigos).filter(([c]) => c >= 400).map(([c, n]) => `${c}×${n}`).join(', ');
+      const cods = Object.entries(b.codigos).filter(([c]) => c >= 400 && c !== '429').map(([c, n]) => `${c}×${n}`).join(', ');
       h('logs-bot-errores', ['busqueda', 'usuario', 'buscador'].includes(b.tipo) ? 'alto' : 'medio', `${b.token}: ${Math.round(errores / b.visitas * 100)} % de respuestas con error (${cods})${b.falsas ? ` — ojo: ${b.falsas} de sus visitas vienen de IP que no son de ${b.empresa}` : ''}`);
     }
+    if (reales >= 5 && limitadas / b.visitas >= 0.1) {
+      const enRobots = b.limitadasRobots ? ` ${b.limitadasRobots} de ellas en robots.txt.` : '';
+      h('logs-bot-limitado', ['busqueda', 'usuario', 'buscador'].includes(b.tipo) ? 'medio' : 'bajo', `${b.token}: ${limitadas} de ${b.visitas} peticiones figuran con 429.${enRobots}`);
+    }
+    const lecturas = [...b.rutas].filter(([ruta]) => !RE_RECURSO.test(ruta));
+    const total = lecturas.reduce((n, [, v]) => n + v, 0);
+    const tecnicas = lecturas.filter(([ruta]) => RE_TECNICA.test(ruta)).reduce((n, [, v]) => n + v, 0);
+    if (tecnicas >= 5 && tecnicas / total >= 0.3) h('logs-urls-tecnicas', 'info', `${b.token}: ${tecnicas} de ${total} peticiones, sin contar imágenes ni otros recursos.`);
     if (b.falsas && b.falsas / b.visitas > 0.2) h('logs-suplantacion', 'info', `${b.token}: ${b.falsas} de ${b.visitas} visitas desde IP que no pertenecen a ${b.empresa}. Son otros que se hacen pasar por él.`);
   }
 
@@ -243,8 +259,11 @@ async function analizarLogs(archivos, op = {}) {
     const sinVisitar = op.sitemap.map(u => { try { return new URL(u).pathname.replace(/\/+$/, '') || '/'; } catch { return null; } }).filter(r => r && !visitadas.has(r));
     // Con menos de una semana de registros, que una página no tenga visitas no dice nada:
     // los bots no pasan por todas las páginas cada día. Se informa, pero no se marca como problema.
-    const corta = !dias || dias < 7;
-    if (sinVisitar.length) h('logs-paginas-sin-visitar', corta ? 'info' : sinVisitar.length / op.sitemap.length > 0.5 ? 'medio' : 'bajo', `${sinVisitar.length} de ${op.sitemap.length} URLs del sitemap sin ninguna visita de bots de búsqueda en ${dias || '<1'} día(s)${corta ? ' (muestra demasiado corta para sacar conclusiones: usa al menos 7 días)' : ''}: ${sinVisitar.slice(0, 6).join(', ')}${sinVisitar.length > 6 ? '…' : ''}`);
+    // Lo mismo si al registro le faltan días enteros: la visita pudo caer en uno de los que no están.
+    const abarca = diasVistos.size ? Math.max(...diasVistos) - Math.min(...diasVistos) + 1 : 0;
+    const conHuecos = diasVistos.size < abarca * 0.8;
+    const corta = !dias || dias < 7 || conHuecos;
+    if (sinVisitar.length) h('logs-paginas-sin-visitar', corta ? 'info' : sinVisitar.length / op.sitemap.length > 0.5 ? 'medio' : 'bajo', `${sinVisitar.length} de ${op.sitemap.length} URLs del sitemap sin ninguna visita de bots de búsqueda en ${dias || '<1'} día(s)${conHuecos ? ` (el registro solo tiene datos de ${diasVistos.size} de ${abarca} días: no permite sacar conclusiones)` : corta ? ' (muestra demasiado corta para sacar conclusiones: usa al menos 7 días)' : ''}: ${sinVisitar.slice(0, 6).join(', ')}${sinVisitar.length > 6 ? '…' : ''}`);
     else h('logs-sitemap-cubierto', 'ok', `Las ${op.sitemap.length} URLs del sitemap han recibido visitas de bots de búsqueda`);
   }
   if (!busquedaIA.length && bots.some(b => b.tipo === 'entrenamiento')) h('logs-solo-entrenamiento', 'info', 'Solo llegan bots de entrenamiento; ninguno de búsqueda ni de petición de usuario.');

@@ -110,7 +110,7 @@ async function accesoBots(url, politica, h, progreso = () => {}) {
   if (!bloqueados.length) { if (inconclusos.length < pruebas.length) h('ia-acceso-ok', 'ok', resumen); return { pruebas, google: google.status, googlePasa, cloudflare }; }
 
   if (!googlePasa) {
-    h('ia-acceso-falso-positivo', 'ok', `Bots de IA: ${resumen} · Googlebot simulado: ${google.status} · Navegador: ${nav.status}. ` +
+    h('ia-acceso-falso-positivo', 'info', `Bots de IA: ${resumen} · Googlebot simulado: ${google.status} · Navegador: ${nav.status}. ` +
       'El servidor rechaza a cualquiera que diga ser un bot desde una IP que no le corresponde.');
     return { pruebas, google: google.status, googlePasa, cloudflare };
   }

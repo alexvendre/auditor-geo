@@ -21,6 +21,8 @@ repositorio y se usan igual que en la 1.0.0.
 - Rastreo real a partir de los registros del servidor (`auditor-geo logs`), con verificación por
   IPv4, IPv6 y DNS inverso. Separa los 429 de los errores, avisa si un bot se gasta en direcciones
   técnicas y no saca conclusiones de un registro al que le faltan días.
+- Una página oculta con noindex solo es un aviso alto si además está en el sitemap. Las legales se citan
+  como información.
 - Comparación con una auditoría anterior (`--comparar`).
 - Generadores de llms.txt, robots.txt y JSON-LD (`auditor-geo generar`).
 - Servidor MCP (`bin/mcp.js`) para usarlo desde Claude u otros asistentes.

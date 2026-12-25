@@ -157,12 +157,14 @@ test('modo sitio: huérfanas, enlaces rotos, duplicados y sitemap incoherente', 
     const rutas = {
       '/robots.txt': { tipo: 'text/plain', body: `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n` },
       '/sitemap.xml': { tipo: 'application/xml', body: `<?xml version="1.0"?><urlset>${['/', '/a/', '/b/', '/huerfana/', '/oculta/', '/vieja/'].map(u => `<url><loc>${base}${u}</loc></url>`).join('')}</urlset>` },
-      '/': { body: pagina({ title: 'Portada | Marca', cuerpo: `<p>${texto(350)}</p>`, enlaces: '<a href="/a/">Página A sobre auditorías</a><a href="/b/">Página B sobre auditorías</a><a href="/rota/">Enlace roto a una página</a>' }) },
+      '/': { body: pagina({ title: 'Portada | Marca', cuerpo: `<p>${texto(350)}</p>`, enlaces: '<a href="/a/">Página A sobre auditorías</a><a href="/b/">Página B sobre auditorías</a><a href="/rota/">Enlace roto a una página</a><a href="/politica-de-cookies/">Política de cookies</a><a href="/visor/">Visor de la visita</a>' }) },
       '/a/': { body: pagina({ title: 'Mismo título repetido | Marca', cuerpo: `<p>${texto(350)}</p>` }) },
       '/b/': { body: pagina({ title: 'Mismo título repetido | Marca', cuerpo: `<p>${texto(350)}</p>` }) },
       '/huerfana/': { body: pagina({ title: 'Página huérfana sin enlaces | Marca', cuerpo: `<p>${'texto distinto '.repeat(200)}</p>` }) },
       '/oculta/': { body: pagina({ title: 'Página con noindex en el sitemap | Marca', head: '<meta name="robots" content="noindex">' }) },
-      '/vieja/': { status: 301, headers: { location: '/a/' } }
+      '/vieja/': { status: 301, headers: { location: '/a/' } },
+      '/politica-de-cookies/': { body: pagina({ title: 'Política de cookies | Marca', head: '<meta name="robots" content="noindex">' }) },
+      '/visor/': { body: pagina({ title: 'Visor interactivo de la visita | Marca', head: '<meta name="robots" content="noindex">' }) }
     };
     return rutas[req.url];
   });
@@ -172,6 +174,10 @@ test('modo sitio: huérfanas, enlaces rotos, duplicados y sitemap incoherente', 
     assert.ok(de(r, 'enlace-roto-interno').length, 'enlace roto');
     assert.equal(de(r, 'duplicado-title').length, 2, 'title duplicado');
     assert.ok(de(r, 'duplicado-contenido').length, 'contenido duplicado');
+    const oculta = (u) => (de(r, 'noindex').find(h => h.url.endsWith(u)) || {}).severidad;
+    assert.equal(oculta('/oculta/'), 'alto', 'está en el sitemap: se contradice');
+    assert.equal(oculta('/visor/'), 'medio', 'fuera del sitemap: puede ser a propósito');
+    assert.equal(oculta('/politica-de-cookies/'), 'info', 'ocultar una página legal es habitual');
     assert.ok(de(r, 'sitemap-url-noindex').some(h => h.url.endsWith('/oculta/')), 'noindex en sitemap');
     assert.ok(de(r, 'sitemap-url-redirige').some(h => h.url.endsWith('/vieja/')), 'redirección en sitemap');
     assert.ok(!de(r, 'huerfanas').some(h => h.url.endsWith('/a/')), '/a/ no es huérfana');

@@ -201,6 +201,8 @@ async function auditar(urlEntrada, op = {}) {
 
   /* ── Formatos de imagen: muchos CDN (Cloudflare, Jetpack, Bunny…) sirven WebP/AVIF
      a la misma URL .jpg si el navegador lo acepta. Sin comprobarlo, el aviso es falso. ── */
+  // Oculta y fuera del sitemap: las dos señales coinciden y puede ser a propósito. No se da por bueno, porque algunos plugins la sacan solos
+  if (enSitemap.size) hallazgos.filter(x => x.id === 'noindex' && x.severidad === 'alto' && !enSitemap.has(clave(x.url))).forEach(x => { x.severidad = 'medio'; });
   if (hallazgos.some(x => x.id === 'img-formato-antiguo')) {
     const muestras = [...new Set(html.flatMap(p => p.doc.imagenes.map(i => i.srcAbs)).filter(u => u && /\.(jpe?g|png)(\?|$)/i.test(u)))].slice(0, 3);
     const tipos = await enParalelo(muestras, 3, u => pedir(u, { ua: UA_NAVEGADOR, cabeceras: { Accept: 'image/avif,image/webp,image/*;q=0.8' } }).then(r => r.contentType || ''));

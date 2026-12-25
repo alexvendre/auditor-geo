@@ -50,7 +50,7 @@ function rastreo(ctx) {
   const directivas = google.join(', ');
   const pide = (lista, ...d) => lista.some(x => d.includes(x));
   ctx.indexable = !pide(google, 'noindex', 'none');
-  if (!ctx.indexable) h('noindex', ctx.tipo.esPortada ? 'critico' : 'alto', `Directivas: ${directivas}`);
+  if (!ctx.indexable) h('noindex', ctx.tipo.esPortada ? 'critico' : ctx.tipo.esLegal ? 'info' : 'alto', `Directivas: ${directivas}`);
   else if (pide(bing, 'noindex', 'none')) h('noindex-bing', ctx.tipo.esPortada ? 'alto' : 'medio', `Directivas para Bing: ${bing.join(', ')}`);
   if (pide(google, 'nofollow') && !pide(google, 'none')) h('nofollow-pagina', 'medio', `Directivas: ${directivas}`);
 

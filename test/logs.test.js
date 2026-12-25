@@ -179,3 +179,12 @@ test('logs: avisa si un bot gasta sus visitas en direcciones técnicas', async (
   assert.equal(x.length, 1);
   assert.match(x[0].detalle, /OAI-SearchBot: 5 de 9/);
 });
+
+test('logs: los informes no suman los 429 a los errores del bot', async () => {
+  const r = await analizarLineas([200, 200, 404, 429, 429].map((s, i) => linea('1.1.1.1', 1 + i, '/', s, UA.google)));
+  const { construir } = require('../src/informe');
+  const inf = construir({ meta: { titulo: 'd.com', fecha: new Date().toISOString(), version: '2.0.0', modulos: { registros: true }, opciones: {} }, hallazgos: [], paginas: [], sitio: {}, avisos: [], registros: r.datos });
+  assert.match(require('../src/report/html').html(inf), />1<\/span><br><span class="dim">2 con 429<\/span>/);
+  assert.match(require('../src/report/terminal').terminal(inf, { color: false }), /1 con error, 2 con 429/);
+  assert.match(require('../src/report/markdown').markdown(inf), /\| 1 \(\+2 con 429\) \|/);
+});

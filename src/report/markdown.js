@@ -41,7 +41,7 @@ function markdown(inf) {
   if (inf.registros) {
     const rg = inf.registros;
     L.push('## Rastreo real · registros del servidor', '', `${rg.validas} peticiones${rg.dias ? ` en ${rg.dias} días` : ''}.`, '', '| Agente | Visitas | Páginas | Con error | Última |', '|---|---|---|---|---|');
-    rg.bots.forEach(b => L.push(`| ${b.token} | ${b.visitas} | ${b.paginas} | ${(b.estados['4xx'] || 0) + (b.estados['5xx'] || 0)} | ${(b.ultima || '').slice(0, 10)} |`));
+    rg.bots.forEach(b => L.push(`| ${b.token} | ${b.visitas} | ${b.paginas} | ${(b.estados['4xx'] || 0) + (b.estados['5xx'] || 0) - ((b.codigos || {})[429] || 0)}${(b.codigos || {})[429] ? ` (+${b.codigos[429]} con 429)` : ''} | ${(b.ultima || '').slice(0, 10)} |`));
     L.push('');
   }
   const ia = inf.ia;

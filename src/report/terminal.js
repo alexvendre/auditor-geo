@@ -131,9 +131,9 @@ function modulos(inf, L, c) {
     if (!rg.bots.length) L.push(`  ${c.dim}Ningún rastreador conocido en el periodo.${c.off}`);
     if (rg.otros && rg.otros.length) L.push(`  ${c.dim}Otros bots: ${rg.otros.map(o => `${o.nombre} (${o.visitas})`).join(', ')}${c.off}`);
     rg.bots.forEach(b => {
-      const err = (b.estados['4xx'] || 0) + (b.estados['5xx'] || 0);
+      const lim = (b.codigos || {})[429] || 0; const err = (b.estados['4xx'] || 0) + (b.estados['5xx'] || 0) - lim;
       const ver = b.verificadas != null ? `  ${c.dim}${b.verificadas} verificadas · ${b.falsas} falsas${c.off}` : '';
-      L.push(`  ${b.token.padEnd(18)} ${String(b.visitas).padStart(6)} visitas  ${String(b.paginas).padStart(4)} páginas  ${err ? c.alto : c.dim}${err} con error${c.off}${ver}  ${c.dim}${b.ultima ? 'última ' + b.ultima.slice(0, 10) : ''}${c.off}`);
+      L.push(`  ${b.token.padEnd(18)} ${String(b.visitas).padStart(6)} visitas  ${String(b.paginas).padStart(4)} páginas  ${err ? c.alto : c.dim}${err} con error${c.off}${lim ? `, ${lim} con 429` : ''}${ver}  ${c.dim}${b.ultima ? 'última ' + b.ultima.slice(0, 10) : ''}${c.off}`);
     });
   }
   const ia = inf.ia;

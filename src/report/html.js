@@ -99,7 +99,7 @@ h2{font-size:24px;margin:48px 0 16px;letter-spacing:-.01em}
 h3{font-size:18px;margin:28px 0 12px;color:var(--dim);font-weight:600}
 .dim{color:var(--dim);font-size:14px}
 .datos{display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--dim);font-size:14px}
-.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:20px 0}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:20px 0}
 .cifra{background:var(--panel);border:1px solid var(--borde);border-radius:10px;padding:14px 16px}
 .cifra b{display:block;font-size:30px;line-height:1.1}
 .cifra.critico b{color:var(--crit)}.cifra.alto b{color:var(--alto)}.cifra.medio b{color:var(--medio)}.cifra.bajo b{color:var(--bajo)}.cifra.ok b{color:var(--ok)}
@@ -125,8 +125,10 @@ summary::-webkit-details-marker{display:none}
 .tabla{overflow-x:auto;background:var(--panel);border:1px solid var(--borde);border-radius:10px}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--borde);vertical-align:top;overflow-wrap:anywhere}
+th{overflow-wrap:normal}
+.registros td{white-space:nowrap}.registros td.rutas{white-space:normal;min-width:260px}
 th{color:var(--dim);font-weight:600;font-size:13px}
-td.si{color:var(--ok);font-weight:600}td.no,.no{color:var(--alto);font-weight:600}
+td.si,td.no{white-space:nowrap}td.si{color:var(--ok);font-weight:600}td.no,.no{color:var(--alto);font-weight:600}
 ul.lista{padding-left:20px}
 .nota{background:var(--panel);border:1px solid var(--borde);border-radius:10px;padding:16px 18px;font-size:15px}
 
@@ -257,8 +259,8 @@ ${x.pilares.map(p => `<div class="pilar"><span>${esc(p.nombre)}</span><span clas
     const tipoTxt = { busqueda: 'Búsqueda IA', usuario: 'Petición de usuario', entrenamiento: 'Entrenamiento', buscador: 'Buscador', otro: 'Revisión de anuncios' };
     out.push(`<section id="registros"><h2>Rastreo real · registros del servidor</h2>
 <p class="dim">${rg.validas} peticiones analizadas${rg.dias ? ` en ${rg.dias} días (${esc(rg.desde.slice(0, 10))} a ${esc(rg.hasta.slice(0, 10))})` : ''}${rg.verificado ? '. Las IP se han contrastado con los rangos publicados por cada empresa o por DNS inverso' : rg.conIP ? '. IP sin verificar (usa --verificar-ip)' : '. El registro no incluye IP, así que no se puede comprobar que cada visita sea del bot real'}. Las IP no se muestran.</p>
-${rg.bots.length ? `<div class="tabla"><table><thead><tr><th>Agente</th><th>Visitas</th><th>Páginas</th><th>Errores</th>${rg.verificado ? '<th>Verificadas / falsas</th>' : ''}<th>Más visitadas</th><th>Última</th></tr></thead><tbody>
-${rg.bots.map(b => { const err = (b.estados['4xx'] || 0) + (b.estados['5xx'] || 0); return `<tr><td><strong>${esc(b.token)}</strong><br><span class="dim">${esc(tipoTxt[b.tipo] || b.tipo)}</span></td><td>${b.visitas}</td><td>${b.paginas}</td><td class="${err ? 'no' : ''}">${err}</td>${rg.verificado ? `<td>${b.verificadas ?? '—'} / ${b.falsas ?? '—'}</td>` : ''}<td class="dim">${esc(b.top.map(t => `${t.ruta} (${t.n})`).join(', '))}</td><td>${esc((b.ultima || '').slice(0, 10))}</td></tr>`; }).join('')}
+${rg.bots.length ? `<div class="tabla"><table class="registros"><thead><tr><th>Agente</th><th>Visitas</th><th>Páginas</th><th>Errores</th>${rg.verificado ? '<th>Verificadas / falsas</th>' : ''}<th>Más visitadas</th><th>Última</th></tr></thead><tbody>
+${rg.bots.map(b => { const lim = (b.codigos || {})[429] || 0; const err = (b.estados['4xx'] || 0) + (b.estados['5xx'] || 0) - lim; return `<tr><td><strong>${esc(b.token)}</strong><br><span class="dim">${esc(tipoTxt[b.tipo] || b.tipo)}</span></td><td>${b.visitas}</td><td>${b.paginas}</td><td><span class="${err ? 'no' : ''}">${err}</span>${lim ? `<br><span class="dim">${lim} con 429</span>` : ''}</td>${rg.verificado ? `<td>${b.verificadas ?? '—'} / ${b.falsas ?? '—'}</td>` : ''}<td class="dim rutas">${esc(b.top.map(t => `${t.ruta} (${t.n})`).join(', '))}</td><td>${esc((b.ultima || '').slice(0, 10))}</td></tr>`; }).join('')}
 </tbody></table></div>` : '<p>Ningún rastreador conocido en el periodo.</p>'}
 ${rg.otros && rg.otros.length ? `<p class="dim">Otros bots en el registro (herramientas SEO, monitores, scrapers): ${esc(rg.otros.map(o => `${o.nombre} (${o.visitas})`).join(', '))}.</p>` : ''}</section>`);
   }

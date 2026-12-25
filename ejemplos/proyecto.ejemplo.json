@@ -19,14 +19,8 @@
   },
 
   "ia": {
-    "activar": false,
-    "_aviso": "Consulta las API con tus claves (OPENAI_API_KEY, ANTHROPIC_API_KEY, PERPLEXITY_API_KEY, GEMINI_API_KEY) y tiene coste. Ponlo a true cuando quieras medir.",
-    "consultas": "consultas.ejemplo.txt",
-    "competidores": ["Competidor A", "Competidor B"],
-    "proveedores": [],
-    "repeticiones": 5,
-    "pais": "ES",
-    "ciudad": null,
+    "_hoja": "Gratis. Crea la hoja con: auditor-geo ia --hoja hoja-ia.txt --marca ... --consultas consultas.ejemplo.txt. Rellénala y pon aquí su ruta.",
+    "hoja": null,
     "historial": "../historial/ia.jsonl"
   },
 

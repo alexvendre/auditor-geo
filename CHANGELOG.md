@@ -13,9 +13,9 @@ repositorio y se usan igual que en la 1.0.0.
 
 **Módulos nuevos**
 - Marca y entidad: coherencia del nombre, ficha de la entidad, perfiles externos y Wikidata.
-- Visibilidad en asistentes de IA por API: con qué frecuencia nombran la marca y sus competidores
-  (con margen de error), si leen la web y si la citan, qué buscan por dentro y qué cambia entre
-  mediciones. Las preguntas que ya nombran la marca se cuentan aparte y no se informa de posiciones.
+- Visibilidad en asistentes de IA, gratis y sin claves: crea una hoja con las preguntas, las haces en
+  cada asistente y mide las respuestas. Dice con qué frecuencia nombran la marca y sus competidores
+  (con margen de error), si citan la web y qué cambia entre mediciones. Las preguntas que ya nombran la marca se cuentan aparte y no se informa de posiciones.
 - LinkedIn: perfil y actividad mes a mes desde la exportación oficial, procesada en local, lista de
   comprobación y Social Selling Index si la cuenta aún lo muestra.
 - Rastreo real a partir de los registros del servidor (`auditor-geo logs`), con verificación por
@@ -27,7 +27,7 @@ repositorio y se usan igual que en la 1.0.0.
 - Panel local (`auditor-geo panel`): la auditoría desde el navegador, sin terminal. Enseña en directo lo
   que va haciendo y, si repites una web, qué se ha resuelto. Solo escucha en tu ordenador.
 - Acción de GitHub (`action.yml`) para auditar la web en cada despliegue.
-- [Lista de las 192 comprobaciones](docs/comprobaciones.md) con la fuente en que se apoya cada una.
+- [Lista de las 189 comprobaciones](docs/comprobaciones.md) con la fuente en que se apoya cada una.
 
 **Se corrige en los dos originales**
 - `auditor-geo.js` decía «robots.txt permite a los rastreadores de IA» con la web cerrada a todos

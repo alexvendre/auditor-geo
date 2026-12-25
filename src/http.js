@@ -52,10 +52,11 @@ async function pedir(url, opciones = {}) {
     usarCache = true,
     maxBytes = 8 * 1024 * 1024,
     cabeceras = {},
-    reintentos = 2
+    reintentos = 2,
+    esTexto = false // el servidor lo envía como binario, pero se sabe que es texto
   } = opciones;
 
-  const clave = `${metodo} ${ua} ${url} ${leerCuerpo} ${JSON.stringify(cabeceras)}`;
+  const clave = `${metodo} ${ua} ${url} ${leerCuerpo} ${JSON.stringify(cabeceras)} ${esTexto}`;
   if (usarCache && cache.has(clave)) return cache.get(clave);
 
   // Si el servidor limita peticiones (429) o está saturado (503), se espera y se reintenta:
@@ -125,7 +126,7 @@ async function pedir(url, opciones = {}) {
           // Un sitemap.xml.gz llega como archivo comprimido, no como respuesta comprimida
           const esGzip = buf[0] === 0x1F && buf[1] === 0x8B;
           if (esGzip) { try { buf = zlib.gunzipSync(buf, { maxOutputLength: 64 * 1024 * 1024 }); } catch { /* se deja como está */ } }
-          if (esGzip || (!/^(image|video|audio|font)\//i.test(ct) && !/pdf|zip|octet-stream/i.test(ct))) {
+          if (esGzip || esTexto || (!/^(image|video|audio|font)\//i.test(ct) && !/pdf|zip|octet-stream/i.test(ct))) {
             body = decodificarCuerpo(buf.subarray(0, maxBytes), esGzip ? '' : ct);
           }
         } else {

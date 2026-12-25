@@ -23,7 +23,7 @@ Uso
   auditor-geo <url> [opciones]                    Web + marca (una página o, con --sitio, el sitio entero)
   auditor-geo completa --proyecto proyecto.json   Todo lo que defina el proyecto en un único informe
   auditor-geo linkedin --linkedin-export <zip>    Estudio de LinkedIn (perfil, actividad y, si lo tienes, SSI)
-  auditor-geo ia --marca "Nombre" [...]           Visibilidad en ChatGPT, Claude, Perplexity y Gemini
+  auditor-geo ia --hoja <archivo> [...]           Visibilidad en ChatGPT, Gemini, Perplexity… con una hoja de preguntas
   auditor-geo generar <llms|robots|schema> <url>  Borrador del arreglo (llms.txt, bloque de robots.txt, JSON-LD)
   auditor-geo logs <access.log ...> [--url d]     Qué bots (de IA y buscadores) visitan la web de verdad
   auditor-geo panel [--puerto 7357]               Lo mismo sin terminal: se abre en el navegador, solo en tu ordenador
@@ -42,15 +42,14 @@ Marca y entidad
   --linkedin-url <url>   Tu perfil o página de empresa de LinkedIn
   --wikidata             Busca la marca en Wikidata      --sin-marca  Omite este módulo
 
-Visibilidad en IA (consulta las API con tus claves; tiene coste)
-  --ia                   Activa el módulo
-  --dominio <dominio>    La web de la marca, si no se audita a la vez
+Visibilidad en IA (gratis: haces tú las preguntas y el programa mide las respuestas)
+  --hoja <archivo>       Si no existe, la crea con las preguntas. Si existe, lee tus respuestas y mide
+  --dominio <dominio>    La web de la marca
   --consultas <archivo>  Una consulta por línea  ·  o --categoria "consultor SEO" [--zona "Sabadell"]
-  --pais ES --ciudad "Sabadell"   Desde dónde se pregunta (ChatGPT, Claude y Perplexity lo admiten)
   --competidores "A,B"   Nombres a contar en las mismas respuestas
-  --proveedores "chatgpt,claude,perplexity,gemini"   (por defecto, los que tengan clave)
+  --asistentes "ChatGPT,Gemini,Perplexity"   A cuáles vas a preguntar (estos tres por defecto)
   --repeticiones <n>     Veces que se repite cada consulta (1). Con pocas respuestas el margen es enorme
-  --historial-ia <f>     Guarda cada respuesta en cuanto llega (JSONL) y permite comparar entre meses
+  --historial-ia <f>     Guarda las respuestas (JSONL) para comparar entre meses
 
 Borradores (subcomando generar)
   --tipo persona|organizacion|negocio   Tipo de marcado      --salida <archivo>
@@ -76,7 +75,8 @@ Informe
 Ejemplos
   auditor-geo alexvendrell.com --sitio --html --autor "Alex Vendrell Torres"
   auditor-geo linkedin --linkedin-export Complete_LinkedInDataExport.zip --linkedin-checklist mi-lista.json --html
-  auditor-geo ia --marca "Alex Vendrell" --dominio alexvendrell.com --categoria "consultor SEO para asesorías" --zona Barcelona --pais ES
+  auditor-geo ia --hoja hoja.txt --marca "Alex Vendrell" --dominio alexvendrell.com --categoria "consultor SEO" --zona Sabadell
+  auditor-geo ia --hoja hoja.txt --html          (cuando hayas pegado las respuestas)
   auditor-geo completa --proyecto ejemplos/proyecto.ejemplo.json
 `;
 
@@ -96,13 +96,7 @@ function proyectoDesdeArgs(op, modo) {
   const p = {};
   if (url) p.web = { url, sitio: !!op.sitio, max: op.max ? Number(op.max) : undefined, concurrencia: op.concurrencia ? Number(op.concurrencia) : 4, render: !!op.render, psi: !!op.psi, bots: !op['sin-bots'], reglas: reglas(op.config) };
   p.marca = op['sin-marca'] ? false : { nombre: op.marca, alias: lista(op.alias), perfiles: lista(op.perfiles), linkedin: op['linkedin-url'], wikidata: !!op.wikidata };
-  if (op.ia || modo === 'ia') {
-    p.ia = {
-      activar: !!op.ia || modo === 'ia', marca: op.marca, alias: lista(op.alias), dominio: op.dominio, categoria: op.categoria, zona: op.zona, pais: op.pais, ciudad: op.ciudad,
-      consultas: op.consultas ? fs.readFileSync(op.consultas, 'utf8').split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('#')) : [],
-      competidores: lista(op.competidores), proveedores: lista(op.proveedores), repeticiones: op.repeticiones ? Number(op.repeticiones) : 1, historial: op['historial-ia']
-    };
-  }
+  if (op.hoja) p.ia = { hoja: op.hoja, historial: op['historial-ia'] };
   if (op.ssi || op['linkedin-export'] || op['linkedin-checklist']) {
     p.linkedin = { ssi: op.ssi ? parsearSSI(op.ssi) : null, exportacion: op['linkedin-export'], checklist: op['linkedin-checklist'], historial: op['historial-ssi'], perfil: op['linkedin-url'] };
   }
@@ -121,7 +115,7 @@ function proyectoDesdeArchivo(ruta) {
     if (typeof p.linkedin.checklist === 'string') p.linkedin.checklist = rel(p.linkedin.checklist);
   }
   if (p.logs && p.logs.archivos) p.logs.archivos = [].concat(p.logs.archivos).map(rel);
-  if (p.ia) { p.ia.historial = rel(p.ia.historial); if (typeof p.ia.consultas === 'string') p.ia.consultas = fs.readFileSync(rel(p.ia.consultas), 'utf8').split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('#')); }
+  if (p.ia) ['hoja', 'historial'].forEach(k => { p.ia[k] = rel(p.ia[k]); });
   p.informe = p.informe || {};
   ['html', 'md', 'json'].forEach(k => { if (typeof p.informe[k] === 'string') p.informe[k] = rel(p.informe[k]); });
   return p;
@@ -143,6 +137,12 @@ async function generar(op) {
     const nota = que === 'llms' ? `${r.paginas} páginas incluidas de ${r.sitemap} en el sitemap.` : que === 'robots' ? r.aviso : `${r.huecos} campos marcados con [COMPLETAR].`;
     console.error(`\nBorrador: revísalo antes de publicarlo. ${nota}`);
   } catch (e) { console.error(`Error: ${e.message}`); process.exit(2); }
+}
+
+function nuevaHoja(op) {
+  const consultas = op.consultas ? fs.readFileSync(op.consultas, 'utf8').split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('#')) : [];
+  const n = require('../src/ia').guardarHoja(op.hoja, { marca: op.marca, alias: lista(op.alias), dominio: op.dominio, categoria: op.categoria, zona: op.zona, consultas, competidores: lista(op.competidores), asistentes: lista(op.asistentes), repeticiones: op.repeticiones });
+  console.log(`Hoja creada: ${path.resolve(op.hoja)}\nTiene hueco para ${n} respuestas. Ábrela: las instrucciones están al principio.\nCuando la tengas: auditor-geo ia --hoja ${op.hoja} --html`);
 }
 
 (async () => {
@@ -167,9 +167,20 @@ async function generar(op) {
     return;
   }
 
+  if (sub === 'ia') {
+    if (!op.hoja) mal('Indica la hoja de preguntas: auditor-geo ia --hoja hoja.txt. Si no existe, la crea (con --marca y --categoria o --consultas)');
+    if (!fs.existsSync(op.hoja)) { try { nuevaHoja(op); } catch (e) { mal(e.message); } return; }
+  }
+
   let proyecto;
   try {
     proyecto = sub === 'completa' ? proyectoDesdeArchivo(op.proyecto) : proyectoDesdeArgs(op, sub);
+    if (proyecto.ia && proyecto.ia.activar && !proyecto.ia.hoja) throw new Error('La visibilidad en IA ya no usa API de pago: ahora se mide con una hoja de preguntas. Créala con «auditor-geo ia --hoja hoja.txt» y pon su ruta en "ia": { "hoja": "hoja.txt" }');
+    // Se lee ya: que un fallo en la hoja no aparezca después de rastrear la web entera
+    if (proyecto.ia && proyecto.ia.hoja) {
+      if (!fs.existsSync(proyecto.ia.hoja)) throw new Error(`no existe la hoja ${proyecto.ia.hoja}`);
+      require('../src/ia').leerHoja(fs.readFileSync(proyecto.ia.hoja, 'utf8'));
+    }
     if (sub === 'linkedin' && !proyecto.linkedin) throw new Error('Indica al menos --ssi, --linkedin-export o --linkedin-checklist');
     if (sub === 'logs' && !(proyecto.logs && proyecto.logs.archivos.length)) throw new Error('Indica uno o más archivos de registro: auditor-geo logs access.log [--url dominio] [--verificar-ip]');
   } catch (e) { console.error(`Configuración no válida: ${e.message}`); process.exit(2); }

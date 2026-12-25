@@ -26,7 +26,8 @@ const CSS = `
 .eje-escala span{position:absolute;white-space:nowrap;transform:translateX(-50%)}.eje-escala span:first-child{transform:none}.eje-escala span:last-child{transform:translateX(-100%)}
 .doscol{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 28px}
 .respuestas details{background:var(--panel);border:1px solid var(--borde);border-radius:10px;margin:10px 0}
-.respuestas summary::before{content:"+";width:1ch;color:var(--dim);font-weight:600}.respuestas details[open]>summary::before{content:"–"}
+.respuestas summary{flex-wrap:nowrap;align-items:baseline}.respuestas summary .dim{white-space:nowrap}
+.respuestas summary::before{flex:none;content:"+";width:1ch;color:var(--dim);font-weight:600}.respuestas details[open]>summary::before{content:"–"}
 .respuesta{border-top:1px solid var(--borde);padding:12px 16px}.respuesta p{margin:0}
 .respuesta pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;margin:6px 0}
 @media (max-width:640px){
@@ -46,10 +47,9 @@ const numero = (w) => `<td class="num ancho"><strong>${n100(w.p)} %</strong> <sp
 
 function seccionIA(ia, esc) {
   if (!ia || !ia.registros || !ia.registros.length) return '';
-  const buenas = ia.registros.filter(r => !r.error);
+  const buenas = ia.registros;
   const libres = buenas.filter(r => !r.conMarca);
-  const lugar = ia.lugar ? [ia.lugar.ciudad, ia.lugar.pais].filter(Boolean).join(', ') : '';
-  const partes = [`<p class="dim">${buenas.length} respuestas a ${ia.consultas.length} consultas · ${esc(new Date(ia.registros[0].fecha).toLocaleDateString('es-ES'))} · ${lugar ? `buscando como alguien en ${esc(lugar)}` : 'sin indicar ubicación (se puede con --pais y --ciudad)'}.</p>`];
+  const partes = [`<p class="dim">${buenas.length} respuestas a ${ia.consultas.length} consultas · ${esc(new Date(ia.registros[0].fecha).toLocaleDateString('es-ES'))} · preguntadas a mano en cada asistente.</p>`];
 
   if (ia.frecuencias && ia.frecuencias.length) {
     partes.push(`<h3>¿Te nombran cuando no preguntan por ti?</h3>
@@ -59,11 +59,11 @@ ${ia.frecuencias.map(f => `<tr${f.propia ? ' class="propia"' : ''}><th scope="ro
 </tbody></table></div>`);
   }
 
-  if (ia.proveedores.length) {
-    const conLibres = ia.proveedores.some(p => p.n), conMarca = ia.proveedores.some(p => p.marca.n);
+  if (ia.asistentes.length) {
+    const conLibres = ia.asistentes.some(p => p.n), conMarca = ia.asistentes.some(p => p.marca.n);
     partes.push(`<h3>Asistente por asistente</h3>
-<div class="tabla"><table class="margenes apilable"><thead><tr><th>Asistente</th>${conLibres ? `<th>Te nombra</th><th>Frecuencia y margen${escala}</th><th>Lee tu web</th><th>La cita</th>` : ''}${conMarca ? '<th>Al preguntar por ti</th>' : ''}</tr></thead><tbody>
-${ia.proveedores.map(p => `<tr class="propia"><th scope="row">${esc(p.proveedor)}<br><span class="dim">${esc(p.modelos.join(', '))}</span></th>${conLibres ? (p.n ? `<td class="num">${p.menciones.k} de ${p.n}</td><td class="ancho">${eje(p.menciones)}</td><td class="num ancho" data-t="Lee tu web">${p.leidas.k} de ${p.n}</td><td class="num ancho" data-t="La cita">${p.citas.k} de ${p.n}</td>` : '<td>—</td><td class="ancho">—</td><td class="ancho" data-t="Lee tu web">—</td><td class="ancho" data-t="La cita">—</td>') : ''}${conMarca ? `<td class="ancho" data-t="Al preguntar por ti">${p.marca.n ? `cita tu web en ${p.marca.citas} de ${p.marca.n}${p.marca.sinInformacion ? `; en ${p.marca.sinInformacion} dice que no encuentra información` : ''}` : '—'}</td>` : ''}</tr>`).join('')}
+<div class="tabla"><table class="margenes apilable"><thead><tr><th>Asistente</th>${conLibres ? `<th>Te nombra</th><th>Frecuencia y margen${escala}</th><th>Cita tu web</th>` : ''}${conMarca ? '<th>Al preguntar por ti</th>' : ''}</tr></thead><tbody>
+${ia.asistentes.map(p => `<tr class="propia"><th scope="row">${esc(p.nombre)}</th>${conLibres ? (p.n ? `<td class="num">${p.menciones.k} de ${p.n}</td><td class="ancho">${eje(p.menciones)}</td><td class="num ancho" data-t="Cita tu web">${p.citas ? `${p.citas.k} de ${p.citas.n}` : 'sin anotar'}</td>` : '<td>—</td><td class="ancho">—</td><td class="ancho" data-t="Cita tu web">—</td>') : ''}${conMarca ? `<td class="ancho" data-t="Al preguntar por ti">${p.marca.n ? `${p.marca.conFuentes ? `cita tu web en ${p.marca.citas} de ${p.marca.conFuentes}` : 'fuentes sin anotar'}${p.marca.sinInformacion ? `; en ${p.marca.sinInformacion} dice que no encuentra información` : ''}` : '—'}</td>` : ''}</tr>`).join('')}
 </tbody></table></div>`);
   }
 
@@ -72,19 +72,18 @@ ${ia.proveedores.map(p => `<tr class="propia"><th scope="row">${esc(p.proveedor)
       const rs = libres.filter(r => r.consulta === c.texto);
       const otros = {};
       rs.forEach(r => r.competidores.forEach(x => { otros[x] = (otros[x] || 0) + 1; }));
-      return `<tr><th scope="row" class="ancho">${esc(c.texto)}</th><td class="num" data-t="Te nombran">${rs.filter(r => r.mencionada).length} de ${rs.length}</td><td class="num" data-t="Te citan">${rs.filter(r => r.citada).length} de ${rs.length}</td><td class="ancho" data-t="Competidores">${esc(Object.entries(otros).sort((a, b) => b[1] - a[1]).map(([x, n]) => `${x} (${n})`).join(', ') || '—')}</td></tr>`;
+      return `<tr><th scope="row" class="ancho">${esc(c.texto)}</th><td class="num" data-t="Te nombran">${rs.filter(r => r.mencionada).length} de ${rs.length}</td><td class="num" data-t="Te citan">${rs.some(r => r.citada !== null) ? `${rs.filter(r => r.citada).length} de ${rs.filter(r => r.citada !== null).length}` : 'sin anotar'}</td><td class="ancho" data-t="Competidores">${esc(Object.entries(otros).sort((a, b) => b[1] - a[1]).map(([x, n]) => `${x} (${n})`).join(', ') || '—')}</td></tr>`;
     });
     partes.push(`<h3>Consulta por consulta</h3>
 <div class="tabla"><table class="apilable"><thead><tr><th>Consulta</th><th class="num">Te nombran</th><th class="num">Te citan</th><th>Competidores que salen</th></tr></thead><tbody>${filas.join('')}</tbody></table></div>`);
     const lista = (titulo, texto, items) => items.length ? `<div><h3>${titulo}</h3><p class="dim">${texto}</p><ul class="lista">${items.join('')}</ul></div>` : '';
     partes.push(`<div class="doscol">
 ${lista('En qué webs se apoyan', 'Respuestas en las que se cita cada una.', (ia.fuentes || []).slice(0, 10).map(f => `<li>${f.propia ? `<strong>${esc(f.dominio)}</strong>` : esc(f.dominio)} <span class="dim">(${f.n})</span></li>`))}
-${lista('Qué buscan antes de contestar', 'Las búsquedas que hace el asistente por dentro.', (ia.busquedas || []).slice(0, 10).map(b => `<li>${esc(b.texto)} <span class="dim">(${b.n})</span></li>`))}
 </div>`);
   }
 
   if (buenas.length) {
-    const resultado = (r) => [r.mencionada && !r.conMarca ? 'te nombra' : '', r.citada ? 'cita tu web' : r.leida ? 'leyó tu web y no la cita' : r.conMarca ? 'no cita tu web' : '', r.busco ? '' : 'sin buscar en la web'].filter(Boolean).join(', ') || 'no sales';
+    const resultado = (r) => [r.mencionada && !r.conMarca ? 'te nombra' : '', r.citada ? 'cita tu web' : r.citada === null ? 'fuentes sin anotar' : r.conMarca ? 'no cita tu web' : ''].filter(Boolean).join(', ') || 'no sales';
     partes.push(`<div class="respuestas"><h3>Las respuestas, completas</h3>
 ${ia.consultas.map(c => [c, buenas.filter(r => r.consulta === c.texto)]).filter(([, rs]) => rs.length).map(([c, rs]) => `<details><summary>${esc(c.texto)} <span class="dim">${rs.length === 1 ? '1 respuesta' : `${rs.length} respuestas`}</span></summary>
 ${rs.map(r => `<div class="respuesta"><p class="dim">${esc(r.herramienta)} · ${resultado(r)}</p><pre>${esc(r.respuesta)}</pre>${r.fuentes.length ? `<p class="dim">Fuentes: ${esc(r.fuentes.join(', '))}</p>` : ''}</div>`).join('')}</details>`).join('')}

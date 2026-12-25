@@ -57,11 +57,10 @@ async function auditoriaCompleta(p, progreso = () => {}) {
     }
   }
 
-  // Visibilidad en IA: solo si se pide expresamente (cuesta dinero en la cuenta del usuario)
-  if (p.ia && p.ia.activar) {
-    const marca = (p.ia.marca || (p.marca && p.marca.nombre) || (resultado.marca && resultado.marca.nombre));
-    const dominio = p.ia.dominio || (base && new URL(base.meta.url).host);
-    const r = await visibilidadIA({ ...p.ia, marca, alias: p.ia.alias || (p.marca && p.marca.alias) || [], dominio }, progreso);
+  // Visibilidad en IA: lee la hoja con las respuestas que ha pegado el usuario
+  if (p.ia && p.ia.hoja) {
+    progreso('Visibilidad en IA');
+    const r = await visibilidadIA({ hoja: p.ia.hoja, historial: p.ia.historial });
     resultado.hallazgos.push(...completar(r.hallazgos));
     resultado.ia = r.datos;
     resultado.meta.modulos.ia = true;
@@ -92,7 +91,7 @@ async function auditoriaCompleta(p, progreso = () => {}) {
     resultado.meta.modulos.registros = true;
   }
 
-  resultado.meta.titulo = base ? new URL(base.meta.url).host : (p.marca && p.marca.nombre) || (p.ia && p.ia.marca) || (p.logs && p.logs.url && p.logs.url.replace(/^https?:\/\//, '').replace(/\/.*$/, '')) || (p.linkedin ? 'LinkedIn' : 'Registros');
+  resultado.meta.titulo = base ? new URL(base.meta.url).host : (p.marca && p.marca.nombre) || (resultado.ia && (resultado.ia.frecuencias.find(f => f.propia) || {}).nombre) || (p.logs && p.logs.url && p.logs.url.replace(/^https?:\/\//, '').replace(/\/.*$/, '')) || (p.linkedin ? 'LinkedIn' : 'Registros');
   resultado.meta.duracionS = Math.round((Date.now() - t0) / 100) / 10;
   return resultado;
 }

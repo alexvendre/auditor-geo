@@ -188,3 +188,12 @@ test('logs: los informes no suman los 429 a los errores del bot', async () => {
   assert.match(require('../src/report/terminal').terminal(inf, { color: false }), /1 con error, 2 con 429/);
   assert.match(require('../src/report/markdown').markdown(inf), /\| 1 \(\+2 con 429\) \|/);
 });
+
+test('logs: lee la lista de IP aunque la empresa la sirva como archivo binario', async () => {
+  const s = require('node:http').createServer((q, r) => { r.setHeader('content-type', 'application/octet-stream'); r.end(JSON.stringify({ prefixes: [{ ipv4Prefix: '20.171.206.0/23' }] })); });
+  await new Promise(ok => s.listen(0, '127.0.0.1', ok));
+  try {
+    const r = await analizarLineas([linea('20.171.207.5', 1, '/', 200, UA.oai)], { verificar: true, rangos: { 'OAI-SearchBot': [`http://127.0.0.1:${s.address().port}/x.json`] } });
+    assert.equal(r.datos.bots[0].verificadas, 1);
+  } finally { s.close(); }
+});

@@ -9,9 +9,12 @@
  * Por stdout solo viajan mensajes JSON-RPC; el progreso y los errores van a stderr.
  */
 
+const fs = require('fs');
+const path = require('path');
 const { auditoriaCompleta } = require('../src/completa');
 const { construir } = require('../src/informe');
 const { markdown } = require('../src/report/markdown');
+const { guardarHoja } = require('../src/ia');
 const G = require('../src/generar');
 const { limpiarCache } = require('../src/http');
 const VERSION = require('../package.json').version;
@@ -49,21 +52,21 @@ const HERRAMIENTAS = [
   },
   {
     name: 'visibilidad_ia',
-    description: 'Pregunta a ChatGPT, Claude, Perplexity y Gemini (por API, con las claves configuradas en el entorno del servidor) y mide con qué frecuencia nombran la marca, si leen y citan su web y qué competidores salen, con margen de error. Cada respuesta se cobra en la cuenta del usuario: son consultas × asistentes × repeticiones. Di cuántas serán antes de usarla.',
+    description: 'Mide con qué frecuencia los asistentes de IA nombran la marca, si citan su web y qué competidores salen, con margen de error. Es gratis: no se conecta a ningún asistente. Si la hoja no existe, la crea con las preguntas; el usuario las hace en ChatGPT, Gemini o Perplexity y pega las respuestas. Si la hoja ya existe, la lee y devuelve el informe. No rellenes tú las respuestas: la medición sería falsa.',
     inputSchema: {
       type: 'object',
       properties: {
-        marca: { type: 'string' },
+        hoja: { type: 'string', description: 'Ruta local de la hoja de preguntas (.txt)' },
+        marca: { type: 'string', description: 'Para crear la hoja' },
         dominio: { type: 'string' },
         consultas: { type: 'array', items: { type: 'string' } },
         categoria: { type: 'string', description: 'Para generar consultas si no se indican, p. ej. «consultor SEO»' },
         zona: { type: 'string' },
-        pais: { type: 'string', description: 'Código de dos letras desde el que se pregunta, p. ej. ES' },
-        ciudad: { type: 'string' },
-        repeticiones: { type: 'integer', description: 'Veces que se repite cada consulta. Con una sola el margen es enorme', default: 1, minimum: 1, maximum: 20 },
-        competidores: { type: 'array', items: { type: 'string' } }
+        competidores: { type: 'array', items: { type: 'string' } },
+        asistentes: { type: 'array', items: { type: 'string' }, description: 'ChatGPT, Gemini y Perplexity por defecto' },
+        repeticiones: { type: 'integer', description: 'Veces que se repite cada consulta. Con una sola el margen es enorme', default: 1, minimum: 1, maximum: 20 }
       },
-      required: ['marca']
+      required: ['hoja']
     }
   },
   {
@@ -95,7 +98,11 @@ async function ejecutar(nombre, a) {
     return markdown(construir(r));
   }
   if (nombre === 'visibilidad_ia') {
-    const r = await auditoriaCompleta({ marca: false, ia: { ...a, activar: true, repeticiones: Math.min(a.repeticiones || 1, 20) } }, progreso);
+    if (!fs.existsSync(a.hoja)) {
+      const n = guardarHoja(a.hoja, { ...a, repeticiones: Math.min(a.repeticiones || 1, 20) });
+      return `Hoja creada: ${path.resolve(a.hoja)}\nTiene hueco para ${n} respuestas. Las instrucciones están al principio del archivo.`;
+    }
+    const r = await auditoriaCompleta({ marca: false, ia: { hoja: a.hoja } }, progreso);
     return markdown(construir(r));
   }
   if (nombre === 'generar_borrador') {

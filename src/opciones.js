@@ -11,7 +11,7 @@ const OPCIONES = {
   // Marca
   marca: TEXTO, alias: TEXTO, perfiles: TEXTO, 'linkedin-url': TEXTO, wikidata: SI, 'sin-marca': SI,
   // Visibilidad en IA
-  ia: SI, dominio: TEXTO, consultas: TEXTO, categoria: TEXTO, zona: TEXTO, pais: TEXTO, ciudad: TEXTO, competidores: TEXTO, proveedores: TEXTO, repeticiones: NUMERO, 'historial-ia': TEXTO,
+  hoja: TEXTO, dominio: TEXTO, consultas: TEXTO, categoria: TEXTO, zona: TEXTO, competidores: TEXTO, asistentes: TEXTO, repeticiones: NUMERO, 'historial-ia': TEXTO,
   // Registros
   url: TEXTO, 'verificar-ip': SI,
   // LinkedIn

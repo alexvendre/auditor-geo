@@ -137,13 +137,13 @@ function modulos(inf, L, c) {
     });
   }
   const ia = inf.ia;
-  if (ia && ia.proveedores && ia.proveedores.length) {
+  if (ia && ia.asistentes && ia.asistentes.length) {
     L.push('');
-    L.push(`${c.neg}Visibilidad en asistentes de IA${c.off}  ${c.dim}${ia.registros.filter(r => !r.error).length} respuestas a ${ia.consultas.length} consultas${c.off}`);
+    L.push(`${c.neg}Visibilidad en asistentes de IA${c.off}  ${c.dim}${ia.registros.length} respuestas a ${ia.consultas.length} consultas${c.off}`);
     const ancho = Math.max(...ia.frecuencias.map(f => f.nombre.length), 12) + 2;
     ia.frecuencias.forEach(f => L.push(`  ${f.propia ? c.neg : ''}${f.nombre.padEnd(ancho)}${c.off}${`${f.k} de ${f.n}`.padStart(11)}  ${`${n100(f.p)} %`.padStart(5)}  ${c.dim}margen ${rango(f)}${c.off}`));
-    ia.proveedores.filter(p => p.n).forEach(p => L.push(`  ${c.dim}${p.proveedor}: te nombra ${p.menciones.k} de ${p.n} · lee tu web ${p.leidas.k} · la cita ${p.citas.k}${c.off}`));
-    ia.proveedores.filter(p => p.marca.n).forEach(p => L.push(`  ${c.dim}${p.proveedor}, al preguntar por la marca: cita tu web en ${p.marca.citas} de ${p.marca.n}${c.off}`));
+    ia.asistentes.filter(p => p.n).forEach(p => L.push(`  ${c.dim}${p.nombre}: te nombra ${p.menciones.k} de ${p.n} · cita tu web ${p.citas ? `${p.citas.k} de ${p.citas.n}` : 'sin fuentes anotadas'}${c.off}`));
+    ia.asistentes.filter(p => p.marca.conFuentes).forEach(p => L.push(`  ${c.dim}${p.nombre}, al preguntar por la marca: cita tu web en ${p.marca.citas} de ${p.marca.conFuentes}${c.off}`));
   }
   const mc = inf.marca;
   if (mc && mc.perfiles && mc.perfiles.length) {

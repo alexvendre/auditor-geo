@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 const BIN = path.join(__dirname, '..', 'bin', 'auditor.js');
 const SIN_CLAVES = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/_API_KEY$|^ANTHROPIC_/.test(k)));
 const correr = (...args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', env: SIN_CLAVES });
-const IA = ['ia', '--marca', 'Nexo', '--dominio', 'nexo.example', '--categoria', 'asesoría'];
+const IA = ['ia', '--hoja', 'no-se-crea.txt', '--marca', 'Nexo', '--dominio', 'nexo.example', '--categoria', 'asesoría'];
 
 test('cli: una opción mal escrita se avisa, con la que se parece', () => {
   const r = correr(...IA, '--repeticion', '10');
@@ -17,7 +17,7 @@ test('cli: una opción mal escrita se avisa, con la que se parece', () => {
 });
 
 test('cli: una opción sin su valor se avisa', () => {
-  const r = correr('ia', '--marca', '--ia');
+  const r = correr('ia', '--marca', '--html');
   assert.equal(r.status, 2);
   assert.match(r.stderr, /[Ff]alta el valor de --marca/);
 });
@@ -34,9 +34,15 @@ test('cli: un número que no lo es se avisa', () => {
   assert.match(r.stderr, /--repeticiones.*muchas/);
 });
 
-test('cli: el país y la ciudad llegan a la consulta', () => {
-  const r = correr(...IA, '--pais', 'ES', '--ciudad', 'Sabadell', '--json');
-  assert.deepEqual(JSON.parse(r.stdout).ia.lugar, { pais: 'ES', ciudad: 'Sabadell' });
+test('cli: un proyecto de cuando la medición de IA era de pago no se ignora en silencio', () => {
+  const f = path.join(require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(), 'p-')), 'p.json');
+  const con = (ia) => { require('node:fs').writeFileSync(f, JSON.stringify({ marca: false, ia })); return correr('completa', '--proyecto', f); };
+  const viejo = con({ activar: true, consultas: ['a'] });
+  assert.equal(viejo.status, 2);
+  assert.match(viejo.stderr, /hoja/);
+  const falta = con({ hoja: 'no-existe.txt' });
+  assert.equal(falta.status, 2);
+  assert.match(falta.stderr, /Configuración no válida.*no-existe\.txt/);
 });
 
 test('cli: la ayuda nombra todas las opciones que se aceptan, y ninguna más', () => {

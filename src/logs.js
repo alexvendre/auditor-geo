@@ -141,7 +141,7 @@ async function cargarRangos(tokens, rangos) {
   const out = {};
   for (const t of tokens) {
     for (const url of rangos[t] || []) {
-      const r = await pedir(url, { timeoutMs: 15000 });
+      const r = await pedir(url, { timeoutMs: 15000, esTexto: true });
       if (r.status !== 200) continue;
       try {
         const cidrs = (JSON.parse(r.body).prefixes || []).map(p => p.ipv4Prefix || p.ipv6Prefix).filter(Boolean);

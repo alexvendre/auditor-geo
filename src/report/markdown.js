@@ -45,16 +45,16 @@ function markdown(inf) {
     L.push('');
   }
   const ia = inf.ia;
-  if (ia && ia.proveedores && ia.proveedores.length) {
+  if (ia && ia.asistentes && ia.asistentes.length) {
     L.push('## Visibilidad en asistentes de IA', '');
     if (ia.frecuencias.length) {
       L.push('| Nombre | Respuestas | Frecuencia | Margen (95 %) |', '|---|---|---|---|');
       ia.frecuencias.forEach(f => L.push(`| ${f.nombre}${f.propia ? ' (tu marca)' : ''} | ${f.k} de ${f.n} | ${n100(f.p)} % | ${rango(f)} |`));
-      L.push('', '| Asistente | Te nombra | Lee tu web | La cita |', '|---|---|---|---|');
-      ia.proveedores.filter(p => p.n).forEach(p => L.push(`| ${p.proveedor} | ${p.menciones.k} de ${p.n} | ${p.leidas.k} de ${p.n} | ${p.citas.k} de ${p.n} |`));
+      L.push('', '| Asistente | Te nombra | Cita tu web |', '|---|---|---|');
+      ia.asistentes.filter(p => p.n).forEach(p => L.push(`| ${p.nombre} | ${p.menciones.k} de ${p.n} | ${p.citas ? `${p.citas.k} de ${p.citas.n}` : 'sin anotar'} |`));
       L.push('');
     }
-    ia.proveedores.filter(p => p.marca.n).forEach(p => L.push(`- ${p.proveedor}, al preguntar por la marca: cita la web en ${p.marca.citas} de ${p.marca.n} respuestas.`));
+    ia.asistentes.filter(p => p.marca.conFuentes).forEach(p => L.push(`- ${p.nombre}, al preguntar por la marca: cita la web en ${p.marca.citas} de ${p.marca.conFuentes} respuestas.`));
     L.push('');
   }
   const problemas = inf.grupos.filter(g => !['ok', 'info'].includes(g.severidad));
@@ -76,7 +76,7 @@ function markdown(inf) {
   if (info.length) { L.push('## Para tener en cuenta', ''); info.forEach(g => L.push(`- **${g.titulo}**${g.casos[0].detalle ? ` — ${g.casos[0].detalle}` : ''}`)); L.push(''); }
   const oks = inf.grupos.filter(g => g.severidad === 'ok');
   if (oks.length) { L.push('## Lo que está bien', ''); oks.forEach(g => L.push(`- ${g.titulo}${g.casos.length > 1 ? ` (${g.casos.length} páginas)` : g.casos[0].detalle ? ` — ${g.casos[0].detalle}` : ''}`)); L.push(''); }
-  L.push('---', '', `Generado con auditor-geo ${m.version}. ${ia ? 'La visibilidad en IA es una muestra de las API con fecha, no lo que verá cada usuario. ' : 'No consulta a los asistentes de IA. '}No sustituye a Search Console; las comprobaciones de contenido son heurísticas.`);
+  L.push('---', '', `Generado con auditor-geo ${m.version}. ${ia ? 'La visibilidad en IA es una muestra con fecha, no lo que verá cada usuario. ' : 'No consulta a los asistentes de IA. '}No sustituye a Search Console; las comprobaciones de contenido son heurísticas.`);
   return L.join('\n');
 }
 

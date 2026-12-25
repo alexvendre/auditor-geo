@@ -1,13 +1,13 @@
 <!-- Generado con «node scripts/comprobaciones.js». No se edita a mano. -->
 # Qué comprueba auditor-geo y en qué se apoya
 
-192 comprobaciones. No todo lo que se dice del SEO o del GEO tiene la misma solidez, así que cada
+189 comprobaciones. No todo lo que se dice del SEO o del GEO tiene la misma solidez, así que cada
 una declara de dónde sale. Fuentes consultadas el 2026-12-24, en parte a través de los extractos del
 buscador. Si alguna ya no dice lo mismo, abre una incidencia.
 
 | En qué se apoya | Qué significa | Comprobaciones |
 |---|---|---|
-| **Hecho comprobado** | Se ve en la propia web o en los datos medidos. | 41 |
+| **Hecho comprobado** | Se ve en la propia web o en los datos medidos. | 38 |
 | **Norma o estándar** | Lo fija una ley, un RFC, el W3C o el propio vocabulario. | 13 |
 | **Documentación oficial** | Lo documenta el buscador o la empresa del asistente. | 81 |
 | **Estudio publicado** | Lo ha medido un tercero: orienta, pero no prueba la causa ni vale para siempre. | 5 |
@@ -230,19 +230,16 @@ el arreglo de cada una están en [`src/catalogo.js`](../src/catalogo.js).
 
 | Comprobación | En qué se apoya | Fuente |
 |---|---|---|
-| Sin claves para consultar asistentes de IA<br>`ia-sin-proveedores` | Hecho comprobado | — |
-| Errores al consultar asistentes<br>`ia-error` | Hecho comprobado | — |
+| Hoja de preguntas a medias<br>`ia-hoja-incompleta` | Hecho comprobado | — |
+| Respuestas sin las fuentes anotadas<br>`ia-fuentes-sin-anotar` | Hecho comprobado | — |
 | Los asistentes no mencionan la marca<br>`ia-sin-menciones` | Hecho comprobado | [SparkToro: Las recomendaciones de la IA cambian en cada consulta (2026)](https://sparktoro.com/blog/new-research-ais-are-highly-inconsistent-when-recommending-brands-or-products-marketers-should-take-care-when-tracking-ai-visibility/)<br>[Ahrefs: 75.000 marcas en AI Overviews](https://ahrefs.com/blog/ai-overview-brand-correlation/) |
 | Menciones en asistentes de IA<br>`ia-visibilidad` | Hecho comprobado | [SparkToro: Las recomendaciones de la IA cambian en cada consulta (2026)](https://sparktoro.com/blog/new-research-ais-are-highly-inconsistent-when-recommending-brands-or-products-marketers-should-take-care-when-tracking-ai-visibility/) |
 | Te mencionan pero no citan tu web<br>`ia-mencion-sin-enlace` | Hecho comprobado | [Ahrefs: Cuántas menciones llevan enlace](https://ahrefs.com/blog/ai-citations-vs-impressions-study/) |
 | Competidores con más menciones que la marca<br>`ia-competidores-delante` | Hecho comprobado | [SparkToro: Las recomendaciones de la IA cambian en cada consulta (2026)](https://sparktoro.com/blog/new-research-ais-are-highly-inconsistent-when-recommending-brands-or-products-marketers-should-take-care-when-tracking-ai-visibility/) |
 | Fuentes más citadas por los asistentes<br>`ia-fuentes-citadas` | Hecho comprobado | — |
 | Al preguntar por la marca, nadie usa su web<br>`ia-marca-sin-web` | Hecho comprobado | — |
-| Los asistentes leen tu web y no la citan<br>`ia-leida-no-citada` | Hecho comprobado | — |
-| Qué buscan los asistentes antes de contestar<br>`ia-busquedas-internas` | Hecho comprobado | — |
 | Cambio desde la medición anterior<br>`ia-tendencia` | Hecho comprobado | [SparkToro: Las recomendaciones de la IA cambian en cada consulta (2026)](https://sparktoro.com/blog/new-research-ais-are-highly-inconsistent-when-recommending-brands-or-products-marketers-should-take-care-when-tracking-ai-visibility/) |
 | La muestra es pequeña para sacar conclusiones<br>`ia-muestra-corta` | Hecho comprobado | [SparkToro: Las recomendaciones de la IA cambian en cada consulta (2026)](https://sparktoro.com/blog/new-research-ais-are-highly-inconsistent-when-recommending-brands-or-products-marketers-should-take-care-when-tracking-ai-visibility/) |
-| Respuestas dadas de memoria, sin buscar en la web<br>`ia-sin-busqueda` | Hecho comprobado | — |
 
 ## LinkedIn · SSI y perfil
 

@@ -82,7 +82,7 @@ test('mcp: inicializa, lista herramientas y ejecuta una', { timeout: 8000 }, asy
     buf += d;
     buf.split('\n').slice(0, -1).forEach(l => respuestas.push(JSON.parse(l)));
     buf = buf.split('\n').pop();
-    if (respuestas.length >= 6) ok();
+    if (respuestas.length >= 8) ok();
   }));
   const msg = (m) => p.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
   msg({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
@@ -94,6 +94,9 @@ test('mcp: inicializa, lista herramientas y ejecuta una', { timeout: 8000 }, asy
   fs.writeFileSync(path.join(dir, 'Connections.csv'), 'First Name,Last Name,URL,Connected On\nAna,Pi,u,01 Dec 2026\n');
   msg({ id: 5, method: 'tools/call', params: { name: 'estudio_linkedin_ssi', arguments: { exportacion: dir } } });
   msg({ id: 6, method: 'tools/call', params: { name: 'estudio_linkedin_ssi', arguments: {} } });
+  const hoja = path.join(dir, 'hoja.txt');
+  msg({ id: 7, method: 'tools/call', params: { name: 'visibilidad_ia', arguments: { hoja, marca: 'Nexo', categoria: 'asesoría' } } });
+  setTimeout(() => msg({ id: 8, method: 'tools/call', params: { name: 'visibilidad_ia', arguments: { hoja } } }), 500);
   await listo;
   const por = Object.fromEntries(respuestas.map(r => [r.id, r]));
   assert.equal(por[1].result.serverInfo.name, 'auditor-geo');
@@ -104,7 +107,10 @@ test('mcp: inicializa, lista herramientas y ejecuta una', { timeout: 8000 }, asy
   assert.ok(!por[5].result.content[0].text.includes('Ana'));
   assert.equal(por[6].result.isError, true);
   const ia = por[2].result.tools.find(t => t.name === 'visibilidad_ia').inputSchema.properties;
-  assert.ok(ia.repeticiones && ia.pais && ia.ciudad);
+  assert.ok(ia.hoja && ia.repeticiones);
+  assert.match(por[7].result.content[0].text, /Hoja creada/);
+  assert.equal(fs.existsSync(hoja), true);
+  assert.match(por[8].result.content[0].text, /ninguna respuesta/);
 });
 
 test('mcp: repetir una petición vuelve a leer la web, no lo que leyó la primera vez', { timeout: 15000 }, async (t) => {

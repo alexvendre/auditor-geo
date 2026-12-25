@@ -55,11 +55,11 @@ Acceso
 |---|---|---|
 | **Web: SEO, GEO y AEO** | ¿Pueden buscadores y asistentes leer, entender y citar la web? | Comprobaciones sobre el HTML que entrega el servidor, en una página o en el sitio entero |
 | **Marca y entidad** | ¿Está claro quién es la marca y lo confirman otras fuentes? | Nombre, ficha de la entidad, perfiles externos, Wikidata y Knowledge Graph |
-| **Visibilidad en IA** | ¿Con qué frecuencia te nombran los asistentes, y te leen o te citan? | Consultas repetidas a sus API con búsqueda web, con margen de error y comparación entre meses |
+| **Visibilidad en IA** | ¿Con qué frecuencia te nombran los asistentes, y te leen o te citan? | Una hoja con preguntas: tú las haces en cada asistente y el programa mide las respuestas, con margen de error |
 | **LinkedIn** | ¿Qué falla en tu perfil y cómo evoluciona tu actividad? | Exportación oficial de datos de la cuenta, lista de comprobación y SSI si lo tienes |
 | **Rastreo real** | ¿Qué bots visitan de verdad la web y qué reciben? | Registros de acceso del servidor, con verificación de IP |
 
-Son 192 comprobaciones y **cada una dice en qué se apoya**: una norma, la documentación de un
+Son 189 comprobaciones y **cada una dice en qué se apoya**: una norma, la documentación de un
 buscador, un estudio, la práctica del sector o un criterio propio. Está la
 [lista completa con sus fuentes](docs/comprobaciones.md).
 
@@ -99,19 +99,28 @@ Buscadores y modelos no posicionan páginas, reconocen **entidades**. Se comprue
 - **Perfiles externos** (`sameAs` y los que indiques): si existen, si **enlazan de vuelta** a la web
   y cuáles no se pueden verificar desde fuera (LinkedIn, Instagram, X y Facebook bloquean las
   comprobaciones automáticas). Esos se marcan como «no verificables», no como errores.
-- **Wikidata** (`--wikidata`) y **Google Knowledge Graph** (con `KG_API_KEY`).
+- **Wikidata** (`--wikidata`) y **Google Knowledge Graph** (con `KG_API_KEY`, gratuita y opcional).
 - **Verificación manual** de lo que no se puede automatizar: resultados de Google, ficha de empresa,
   reseñas y menciones.
 
 ### 3. Visibilidad en asistentes de IA
 
-Hace a ChatGPT, Claude, Perplexity y Gemini (por API y con búsqueda web) las preguntas que haría un
-cliente, varias veces, y contesta a esto:
+**Es gratis.** El programa no se conecta a ningún asistente ni pide claves. Funciona en dos pasos:
+
+```bash
+# 1. Crea la hoja con las preguntas
+node bin/auditor.js ia --hoja hoja.txt --marca "Tu Marca" --dominio tudominio.com \
+  --categoria "consultor SEO" --zona Barcelona --competidores "Competidor A,Competidor B" --repeticiones 3
+
+# 2. Haz las preguntas en ChatGPT, Gemini y Perplexity, pega las respuestas en la hoja y mide
+node bin/auditor.js ia --hoja hoja.txt --historial-ia historial/ia.jsonl --html
+```
+
+Contesta a esto:
 
 - **¿Te nombran cuando no preguntan por ti?** Con qué frecuencia y con qué margen de error.
 - **¿Y a tus competidores?** Solo dice que alguien va por delante si la diferencia no cabe en el azar.
-- **¿Leen tu web? ¿La citan?** No es lo mismo: si la leen y no la citan, el problema no es de acceso.
-- **¿Qué buscan por dentro** antes de contestar y en qué webs se apoyan?
+- **¿Citan tu web?** ¿En qué otras webs se apoyan?
 - **¿Has cambiado** desde la última vez, con las mismas consultas y los mismos asistentes?
 
 Cómo mide, y por qué así:
@@ -122,30 +131,12 @@ Cómo mide, y por qué así:
   lista en el mismo orden [menos de una vez de cada mil](https://sparktoro.com/blog/new-research-ais-are-highly-inconsistent-when-recommending-brands-or-products-marketers-should-take-care-when-tracking-ai-visibility/).
 - **Una respuesta suelta no dice casi nada.** Con 5 respuestas y ninguna mención, la frecuencia real
   puede llegar al 43 %. Con unas 40, el margen baja a ±15 puntos: usa `--repeticiones`.
-- **Una respuesta cortada, rechazada o con la búsqueda fallida no entra en la muestra.**
+- **Lo que dejas vacío no cuenta.** Y si no copias las fuentes, no dice que no te citen: dice que no
+  se sabe.
 
-Usa **tus claves** y **tiene coste**: consultas × asistentes × repeticiones. Solo se ejecuta con el
-subcomando `ia`, con `--ia` o con `"activar": true` en el proyecto. Con `--historial-ia` guarda cada
-respuesta en cuanto llega, porque ya está pagada. La API no es la aplicación que usa la gente: se
-parecen, no son idénticas.
-
-| Asistente | Clave | Qué usa | Para elegir otro modelo |
-|---|---|---|---|
-| ChatGPT | `OPENAI_API_KEY` | API Responses con `web_search`. No guarda las respuestas (`store: false`) | `OPENAI_MODEL` |
-| Claude | `ANTHROPIC_API_KEY` o `ant auth login` | API Messages con `web_search`. Necesita `npm install @anthropic-ai/sdk` | `CLAUDE_MODEL` |
-| Perplexity | `PERPLEXITY_API_KEY` | Agent API con `web_search` | `PERPLEXITY_MODEL` |
-| Gemini | `GEMINI_API_KEY` | Grounding con Google Search. No admite ubicación | `GEMINI_MODEL` |
-
-Los modelos por defecto están en [`src/ia-proveedores.js`](src/ia-proveedores.js), y el informe anota
-cuál contestó. Para Claude, sin crear una clave:
-
-```bash
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-```
-
-El modelo de Claude por defecto exige que la organización conserve los datos 30 días. Si la tuya
-tiene retención cero, elige otro en `CLAUDE_MODEL`. Si los filtros de seguridad rechazan una pregunta,
-la API la pasa a otro modelo de Claude (`fallbacks`).
+Abre un chat nuevo para cada pregunta, mejor en modo temporal o sin iniciar sesión. Si el asistente
+te conoce, te nombrará más de lo que te nombraría a un cliente. A cambio del trabajo manual, mides la
+aplicación que usa la gente. Puedes elegir otros asistentes con `--asistentes "ChatGPT,Copilot"`.
 
 ### 4. LinkedIn: perfil, actividad y SSI
 
@@ -201,10 +192,8 @@ node bin/auditor.js https://tudominio.com --sitio --max 300 --html --autor "Tu n
 node bin/auditor.js linkedin --linkedin-export Complete_LinkedInDataExport.zip \
   --linkedin-checklist mi-checklist.json --html
 
-# Visibilidad en IA
-node bin/auditor.js ia --marca "Tu Marca" --dominio tudominio.com \
-  --categoria "consultor SEO para despachos" --zona Barcelona --pais ES \
-  --competidores "Competidor A,Competidor B" --repeticiones 5 --historial-ia historial/ia.jsonl
+# Visibilidad en IA: crea la hoja de preguntas y, cuando la rellenes, la mide
+node bin/auditor.js ia --hoja hoja.txt --marca "Tu Marca" --categoria "consultor SEO" --zona Barcelona
 
 # Todo junto, definido en un archivo de proyecto
 node bin/auditor.js completa --proyecto ejemplos/proyecto.ejemplo.json
@@ -228,15 +217,14 @@ Marca y entidad
   --linkedin-url <url>   Tu perfil o página de empresa de LinkedIn
   --wikidata             Busca la marca en Wikidata      --sin-marca  Omite este módulo
 
-Visibilidad en IA (consulta las API con tus claves; tiene coste)
-  --ia                   Activa el módulo
-  --dominio <dominio>    La web de la marca, si no se audita a la vez
+Visibilidad en IA (gratis: haces tú las preguntas y el programa mide las respuestas)
+  --hoja <archivo>       Si no existe, la crea con las preguntas. Si existe, lee tus respuestas y mide
+  --dominio <dominio>    La web de la marca
   --consultas <archivo>  Una consulta por línea  ·  o --categoria "consultor SEO" [--zona "Sabadell"]
-  --pais ES --ciudad "Sabadell"   Desde dónde se pregunta (ChatGPT, Claude y Perplexity lo admiten)
   --competidores "A,B"   Nombres a contar en las mismas respuestas
-  --proveedores "chatgpt,claude,perplexity,gemini"   (por defecto, los que tengan clave)
+  --asistentes "ChatGPT,Gemini,Perplexity"   A cuáles vas a preguntar (estos tres por defecto)
   --repeticiones <n>     Veces que se repite cada consulta (1). Con pocas respuestas el margen es enorme
-  --historial-ia <f>     Guarda cada respuesta en cuanto llega (JSONL) y permite comparar entre meses
+  --historial-ia <f>     Guarda las respuestas (JSONL) para comparar entre meses
 
 Borradores (subcomando generar)
   --tipo persona|organizacion|negocio   Tipo de marcado      --salida <archivo>
@@ -343,7 +331,7 @@ un JSON y versiona el historial. Ver [`ejemplos/proyecto.ejemplo.json`](ejemplos
 {
   "web":      { "url": "https://cliente.es", "sitio": true, "max": 200 },
   "marca":    { "nombre": "Cliente SL", "perfiles": ["https://www.linkedin.com/company/cliente/"], "wikidata": true },
-  "ia":       { "activar": true, "consultas": "consultas.txt", "competidores": ["Competidor A"], "repeticiones": 5, "historial": "historial/ia.jsonl" },
+  "ia":       { "hoja": "hoja-ia.txt", "historial": "historial/ia.jsonl" },
   "linkedin": { "exportacion": "LinkedInDataExport.zip", "checklist": "linkedin-checklist.json" },
   "informe":  { "html": "informes/cliente.html", "autor": "Tu nombre" }
 }
@@ -397,14 +385,17 @@ visibilidad), **medio**, **bajo** e **info** (contexto, sin acción).
   del alojamiento o de terceros. Cada área tiene un estado y cada hallazgo una prioridad.
 - **Sin promesas.** Ninguna auditoría garantiza aparecer en ChatGPT. Lo que se puede hacer es quitar
   obstáculos técnicos, definir bien la entidad, responder mejor que otros y medir con método.
-- **Privacidad.** Los datos de LinkedIn se procesan en local; las claves de API se leen del entorno
-  y no se guardan en informes ni historiales.
+- **Privacidad.** Los datos de LinkedIn y las respuestas de los asistentes se procesan en local.
+- **Gratis.** No usa ningún servicio de pago. Solo hay dos claves, opcionales y gratuitas, las dos de
+  Google: `PSI_API_KEY` (PageSpeed, que también funciona sin clave con un límite menor) y `KG_API_KEY`
+  ([Knowledge Graph](https://developers.google.com/knowledge-graph/reference/rest/v1/usage-limits),
+  hasta 100.000 consultas al día).
 
 ## Hoja de ruta
 
 Ideas evaluadas tras revisar otros proyectos abiertos de GEO y SEO. Están ordenadas por valor.
 
-- **Mediciones de IA programadas**. Opcionalmente, sentimiento de la mención con un modelo juez.
+- **Rellenar la hoja de preguntas desde el panel**, sin editar un archivo de texto.
 - **Lista de rastreadores de IA** sincronizada con el registro abierto
   [ai.robots.txt](https://github.com/ai-robots-txt/ai.robots.txt).
 - **Conexión con Search Console y Bing Webmaster Tools** (OAuth) para cruzar la auditoría con
@@ -414,7 +405,7 @@ Ideas evaluadas tras revisar otros proyectos abiertos de GEO y SEO. Están orden
 ## Lo que no hace
 
 - No sustituye a Google Search Console ni a Bing Webmaster Tools, que dicen qué está indexado.
-- No mide enlaces entrantes ni tráfico (para eso hacen falta Search Console o herramientas de pago).
+- No mide enlaces entrantes ni tráfico (para eso hace falta Search Console u otra herramienta).
 - No automatiza LinkedIn ni lee perfiles de terceros.
 
 ---
@@ -526,7 +517,7 @@ src/completa.js         orquesta los módulos en un único resultado
 src/auditoria.js        auditoría web: selección de páginas, rastreo y análisis entre páginas
 src/checks/             comprobaciones de sitio y de página · src/directivas.js  meta robots y X-Robots-Tag
 src/marca.js            marca y entidad
-src/ia.js               visibilidad en IA: qué se mide y cómo · src/ia-proveedores.js  API de cada asistente
+src/ia.js               visibilidad en IA: qué se mide y cómo
 src/linkedin.js         exportación de datos, lista de comprobación y SSI
 src/logs.js             registros del servidor y verificación de IP
 src/comparar.js · src/generar.js   evolución entre auditorías y borradores
@@ -576,8 +567,8 @@ SEO, GEO (Generative Engine Optimization) and AEO (Answer Engine Optimization). 
   RFC 9309 for 24 AI agents and real access tested against a Googlebot control to avoid false positives.
   Every check states what it is based on ([full list](docs/comprobaciones.md), in Spanish).
 - **Brand and entity**: naming consistency, entity markup, and external profiles.
-- **AI visibility**: how often ChatGPT, Claude, Perplexity and Gemini mention, read and cite you via
-  their APIs, with confidence intervals and competitor comparison.
+- **AI visibility**: how often assistants mention and cite you, with confidence intervals and competitor
+  comparison. Free: you ask the questions, paste the answers into a sheet, and the tool measures them.
 - **LinkedIn**: profile and month-by-month activity from the official data export, processed
   locally, plus the Social Selling Index if your account still shows it.
 
